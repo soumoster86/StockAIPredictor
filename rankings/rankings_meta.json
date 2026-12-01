@@ -4,14 +4,14 @@
   "max_symbols": null,
   "n_requested": 2367,
   "runner": "github-actions",
-  "run_id": "46092398468",
-  "run_url": "https://github.com/soumoster86/StockAIPredictor/actions/runs/46092398468",
+  "run_id": "46607226644",
+  "run_url": "https://github.com/soumoster86/StockAIPredictor/actions/runs/46607226644",
   "workflow": "Nightly rankings",
-  "generated_at": "2026-11-28T01:28:08Z",
+  "generated_at": "2026-12-01T08:36:49Z",
   "n_scored": 2087,
   "n_failed": 280,
   "engine": "global",
-  "elapsed_s": 538.9,
+  "elapsed_s": 430.7,
   "source": "precomputed",
   "failures_sample": [
     {
