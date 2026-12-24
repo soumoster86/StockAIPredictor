@@ -118,6 +118,10 @@ signal. Open the stock for the full model signal before making any decision.
 - **Plan backtest**: trades exactly what the Plan tab recommends — on each
   BUY signal, that day's ATR/structure stop and target, filled at the next
   open, exited at stop, target, or after 20 trading days.
+- **Live track record** (Screener → *Track record*, and in the Android app): what
+  happened after each published top 8 since October 2026. Buy at the next open, sell at
+  the close of the 10th trading day, after costs, against the same money in the Nifty 500.
+  Updated by the nightly job; says "too early to call" until the gap is unlikely to be luck.
 - **Screener portfolio backtest** (offline, `scripts/portfolio_backtest.py`):
   runs the screener as a weekly top-N portfolio on years the model never saw,
   against the Nifty 500 and a Nifty 50 total-return ETF. Shown in the
@@ -411,8 +415,10 @@ the model's own predictions.
 ├── train_global.py     # Offline trainer for the pooled global model
 ├── scripts/check_models.py  # Validate global_models/ (or GLOBAL_MODEL_DIR)
 ├── scripts/precompute_rankings.py  # Offline full-universe screener job
+├── scripts/update_track_record.py  # Nightly: log today's picks, rescore past ones
 ├── scripts/portfolio_backtest.py   # Offline out-of-sample portfolio test of the screener
 ├── portfolio.py        # Screener-as-portfolio simulation (time-split fit, top-N, costs)
+├── track_record.py     # Scores past published picks against the Nifty 500
 ├── screener.py         # Pure batch-scan + rankings I/O (no Streamlit)
 ├── rankings/           # rankings_latest.csv from precompute (optional commit)
 ├── stocks.csv          # Optional liquid list (upload / offline convenience)

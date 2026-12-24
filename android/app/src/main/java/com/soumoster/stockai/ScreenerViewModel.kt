@@ -9,6 +9,7 @@ import com.soumoster.stockai.data.MismatchedRankingsException
 import com.soumoster.stockai.data.NotificationSettings
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.Screen
+import com.soumoster.stockai.data.TrackRecord
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ enum class LoadError { OFFLINE, UPDATING, UNREADABLE }
 data class UiState(
     val rankings: Rankings? = null,
     val screen: Screen? = null,
+    /** Null until one has been downloaded; the app works without it. */
+    val trackRecord: TrackRecord? = null,
     val filters: Filters = Filters(),
     val watchlist: Set<String> = emptySet(),
     val notifications: NotificationSettings = NotificationSettings(),
@@ -34,6 +37,7 @@ private const val RECHECK_AFTER_MS = 30 * 60 * 1000L
 class ScreenerViewModel(app: Application) : AndroidViewModel(app) {
     private val preferences = (app as StockAiApp).preferences
     private val repository = (app as StockAiApp).repository
+    private val trackRecord = (app as StockAiApp).trackRecord
 
     private val _state = MutableStateFlow(
         UiState(
@@ -50,12 +54,18 @@ class ScreenerViewModel(app: Application) : AndroidViewModel(app) {
     init {
         RankingsWorker.sync(app, preferences.notifications.any)
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { repository.loadCached() }
+            withContext(Dispatchers.IO) {
+                repository.loadCached()
+                trackRecord.loadCached()
+            }
             repository.rankings.value?.let(::show)
             download()
         }
         // The background check can download newer rankings while the app is open.
         viewModelScope.launch { repository.rankings.collect { if (it != null) show(it) } }
+        viewModelScope.launch {
+            trackRecord.record.collect { record -> _state.update { it.copy(trackRecord = record) } }
+        }
     }
 
     fun refresh() {
@@ -87,6 +97,13 @@ class ScreenerViewModel(app: Application) : AndroidViewModel(app) {
         }
         _state.update { it.copy(loading = false, error = error) }
         busy = false
+        if (error == null) downloadTrackRecord()
+    }
+
+    /** An extra: if it fails, the saved record stays and the next refresh tries again. */
+    private fun downloadTrackRecord() {
+        val rankings = repository.rankings.value ?: return
+        viewModelScope.launch(Dispatchers.IO) { runCatching { trackRecord.refresh(rankings) } }
     }
 
     private fun show(rankings: Rankings) = _state.update {

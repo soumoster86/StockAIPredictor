@@ -18,6 +18,7 @@ from model import (
 )
 from screener import (
     DEFAULT_MAX_AGE_HOURS,
+    RANKINGS_DIR,
     filter_rankings_to_watchlist,
     load_portfolio_backtest,
     load_rankings,
@@ -29,6 +30,7 @@ from screener import (
 from screener import (
     SCAN_BATCH as _SCAN_BATCH,
 )
+from track_record import load_track_record
 
 ROOT = Path(__file__).resolve().parent.parent
 # Full NSE-style dump is the default app watchlist (user request).
@@ -214,6 +216,12 @@ def run_walk_forward(symbol, model_type, calibrate):
 def get_portfolio_backtest():
     """Precomputed screener portfolio backtest (None if not generated)."""
     return load_portfolio_backtest()
+
+
+@st.cache_data(ttl=600)
+def get_track_record():
+    """Live results of past top picks, or None before the first is published."""
+    return load_track_record(RANKINGS_DIR)
 
 
 def cap_scan_items(stock_items, limit=SCAN_BATCH):

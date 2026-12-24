@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 val Gain = Color(0xFF36B37E)
 val Loss = Color(0xFFF07178)
 val Amber = Color(0xFFE6B450)
+val Benchmark = Color(0xFF6CB6FF)
 
 private val Background = Color(0xFF0B0F14)
 private val Surface = Color(0xFF161D27)

@@ -1,0 +1,93 @@
+{
+ "updated_at": "2026-12-24T12:48:18Z",
+ "prices_through": "2026-12-24",
+ "first_buy": "2026-10-05",
+ "top_n": 8,
+ "hold_sessions": 10,
+ "summary": {
+  "closed": 352,
+  "open": 0,
+  "stocks": 140,
+  "sessions": 55,
+  "total_return": -0.02457,
+  "total_nifty": 0.08151,
+  "avg_return": -0.0019,
+  "avg_nifty": 0.0206,
+  "beat_nifty": 0.3295,
+  "made_money": 0.4375,
+  "t_stat": -1.78,
+  "verdict": "too_early",
+  "could_not_buy": 0,
+  "no_price": 0
+ },
+ "curve": [
+  [
+   "2026-12-16",
+   98.6,
+   108.71
+  ],
+  [
+   "2026-12-17",
+   99.07,
+   108.84
+  ],
+  [
+   "2026-12-18",
+   99.44,
+   109.26
+  ],
+  [
+   "2026-12-21",
+   98.23,
+   108.32
+  ],
+  [
+   "2026-12-22",
+   97.46,
+   107.75
+  ],
+  [
+   "2026-12-23",
+   97.54,
+   108.15
+  ]
+ ],
+ "picks": [
+  {
+   "symbol": "DELHIVERY.NS",
+   "name": "Delhivery Limited",
+   "bought": "2026-12-10",
+   "last": "2026-12-23",
+   "closed": true,
+   "return": -0.01624,
+   "nifty": -0.01618
+  },
+  {
+   "symbol": "LALPATHLAB.NS",
+   "name": "Dr. Lal Path Labs Ltd.",
+   "bought": "2026-12-10",
+   "last": "2026-12-23",
+   "closed": true,
+   "return": -0.05512,
+   "nifty": -0.01618
+  },
+  {
+   "symbol": "PETRONET.NS",
+   "name": "Petronet LNG Limited",
+   "bought": "2026-12-10",
+   "last": "2026-12-23",
+   "closed": true,
+   "return": -0.02681,
+   "nifty": -0.01618
+  },
+  {
+   "symbol": "ERIS.NS",
+   "name": "Eris Lifesciences Limited",
+   "bought": "2026-12-10",
+   "last": "2026-12-23",
+   "closed": true,
+   "return": 0.02414,
+   "nifty": -0.01618
+  }
+ ]
+}

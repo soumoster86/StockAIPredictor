@@ -61,6 +61,7 @@ from ui.services import (
     get_index,
     get_portfolio_backtest,
     get_scan_results,
+    get_track_record,
     maybe_autoseed_precomputed,
     precomputed_status,
     reset_scan_session,
@@ -946,6 +947,16 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
         "Best long **screen** candidates. Each card is a **Screen** call — "
         "open full analysis for the real Signal. Educational only."
     )
+    record = get_track_record()
+    if record:
+        s = record["summary"]
+        st.info(
+            f"**Track record:** since {_day(record['first_buy'])}, following these picks "
+            f"returned **{s['total_return']:+.1%}** after costs. The Nifty 500 returned "
+            f"**{s['total_nifty']:+.1%}**."
+        )
+        st.button("See the track record", key="open_track_record",
+                  on_click=_request_scanner_panel, args=("Track record",))
 
     filters = _render_sticky_filters(display_name, key_prefix="scr")
     scan_df = enrich_with_sector(scan_df)
@@ -1201,7 +1212,7 @@ def render_scanner_tab(ctx):
     )
 
     # ---- Sub-navigation (one focus at a time) ----
-    panels = ["Top picks", "Full ranking", "Data source", "Alerts"]
+    panels = ["Top picks", "Track record", "Full ranking", "Data source", "Alerts"]
     # Must run *before* the radio (widget key "scanner_panel") is created
     _apply_scanner_panel_goto(panels)
     if "scanner_panel" not in st.session_state:
@@ -1223,6 +1234,10 @@ def render_scanner_tab(ctx):
         help="Switch focus — only one section is shown at a time.",
     )
     st.divider()
+
+    if panel == "Track record":      # published results; needs no scan
+        _render_track_record()
+        return
 
     # ---- Shared KPI strip when we have data (except pure data-source empty state) ----
     if has_results and panel != "Data source":
@@ -1377,6 +1392,95 @@ def render_plan_tab(ctx):
             f"= {ps['shares']:,} shares. If the stop is hit you lose "
             f"{currency}{ps['actual_risk']:,.0f} — and no more."
         )
+
+
+def _day(iso):
+    """'2026-10-05' → '5 Oct 2026'."""
+    d = pd.Timestamp(iso)
+    return f"{d.day} {d:%b %Y}"
+
+
+_VERDICTS = {
+    "ahead": "**The picks have beaten the Nifty 500**, by more than luck would usually explain.",
+    "behind": "**The picks have done worse than the Nifty 500**, by more than bad luck would "
+              "usually explain. Use them as names to research, not as a strategy.",
+    "too_early": "**Too early to call.** A gap this size could still be luck.",
+}
+
+
+def _render_track_record():
+    """What happened after each published shortlist, against the Nifty 500."""
+    section_header("Track record")
+    record = get_track_record()
+    if record is None:
+        st.info("No track record yet. The nightly job adds results once picks have been "
+                "published for a trading day.")
+        return
+    s = record["summary"]
+    st.caption(
+        f"If you had bought every day's top {record['top_n']} at the next market open and sold "
+        f"after {record['hold_sessions']} trading days, compared with the same money in the "
+        f"Nifty 500 on the same days. After estimated trading costs. "
+        f"{_day(record['first_buy'])} to {_day(record['curve'][-1][0])}."
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Following the picks", f"{s['total_return']:+.1%}", help=HELP["track_total"])
+    c2.metric("Nifty 500", f"{s['total_nifty']:+.1%}", help=HELP["track_total"])
+    if s["closed"]:
+        c3.metric("Average pick", f"{s['avg_return']:+.1%}",
+                  delta=f"{(s['avg_return'] - s['avg_nifty']) * 100:+.1f} pts vs Nifty 500",
+                  help=f"Average return of finished picks over {record['hold_sessions']} "
+                       "trading days, after costs.")
+        c4.metric("Beat the Nifty 500", f"{s['beat_nifty']:.0%} of picks",
+                  help=f"{s['made_money']:.0%} of picks made money.")
+    st.markdown(_VERDICTS[s["verdict"]])
+
+    curve = pd.DataFrame(record["curve"], columns=["date", "Top picks", "Nifty 500"])
+    fig = go.Figure()
+    for col, color, dash in (("Top picks", ACCENT, None), ("Nifty 500", BLUE, "dash")):
+        fig.add_trace(go.Scatter(
+            x=curve["date"], y=curve[col], name=col, line=dict(width=2.4, color=color, dash=dash),
+            hovertemplate="₹%{y:.1f}<extra>" + col + "</extra>",
+        ))
+    fig.update_layout(**plotly_layout(height=340, yaxis_title="Value of ₹100"))
+    st.plotly_chart(fig, use_container_width=True)
+
+    picks = pd.DataFrame(record["picks"])
+    picks["Result"] = picks["closed"].map({True: "Finished", False: "Still held"})
+    picks["gap"] = picks["return"] - picks["nifty"]
+    for col in ("bought", "last"):
+        picks[col] = pd.to_datetime(picks[col])
+    st.markdown("**Past picks**")
+    view = picks[["symbol", "name", "bought", "last", "Result", "return", "nifty", "gap"]]
+    st.dataframe(
+        style_map(view.style, color_pos_neg, ["return", "nifty", "gap"]),
+        hide_index=True, use_container_width=True,
+        column_config={
+            "symbol": "Symbol", "name": "Name",
+            "bought": st.column_config.DateColumn("Bought", format="D MMM YYYY"),
+            "last": st.column_config.DateColumn("Sold / latest", format="D MMM YYYY"),
+            "return": st.column_config.NumberColumn("Return", format="percent"),
+            "nifty": st.column_config.NumberColumn("Nifty 500", format="percent"),
+            "gap": st.column_config.NumberColumn("Difference", format="percent"),
+        },
+    )
+    total = s["closed"] + s["open"]
+    notes = [
+        f"{total} picks of {s['stocks']} different stocks: the same stock counts again each "
+        "day it is picked.",
+        "The Nifty 500 figure leaves out dividends, about 1.3% a year, which slightly flatters "
+        "the picks.",
+        f"Prices to {_day(record['prices_through'])}.",
+    ]
+    if len(picks) < total:
+        notes.insert(0, f"Showing the latest {len(picks)}.")
+    if s["could_not_buy"]:
+        notes.append(f"Left out: {s['could_not_buy']} that could not be bought because the stock "
+                     "was locked at its upper limit.")
+    if s["no_price"]:
+        notes.append(f"Left out: {s['no_price']} without usable prices.")
+    st.caption(" ".join(notes))
 
 
 def _render_portfolio_backtest():
