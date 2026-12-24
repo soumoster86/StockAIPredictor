@@ -4,14 +4,14 @@
   "max_symbols": null,
   "n_requested": 2367,
   "runner": "github-actions",
-  "run_id": "48221636223",
-  "run_url": "https://github.com/soumoster86/StockAIPredictor/actions/runs/48221636223",
+  "run_id": "51530570977",
+  "run_url": "https://github.com/soumoster86/StockAIPredictor/actions/runs/51530570977",
   "workflow": "Nightly rankings",
-  "generated_at": "2026-12-09T03:42:18Z",
-  "n_scored": 2088,
-  "n_failed": 279,
+  "generated_at": "2026-12-24T07:00:37Z",
+  "n_scored": 2086,
+  "n_failed": 281,
   "engine": "global",
-  "elapsed_s": 527.8,
+  "elapsed_s": 404.4,
   "source": "precomputed",
   "failures_sample": [
     {
@@ -123,10 +123,6 @@
       "reason": "no/short data"
     },
     {
-      "symbol": "ATHERENERG.NS",
-      "reason": "no/short data"
-    },
-    {
       "symbol": "ATLANTAELE.NS",
       "reason": "no/short data"
     },
@@ -212,6 +208,10 @@
     },
     {
       "symbol": "BORANA.NS",
+      "reason": "no/short data"
+    },
+    {
+      "symbol": "BRIGHOTEL.NS",
       "reason": "no/short data"
     }
   ],
