@@ -54,6 +54,7 @@ import com.soumoster.stockai.R
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.Screen
 import com.soumoster.stockai.data.Stock
+import com.soumoster.stockai.data.TrackRecord
 import com.soumoster.stockai.data.isStale
 import java.time.Instant
 
@@ -77,8 +78,10 @@ fun changeColor(change: Double?): Color = when {
 @Composable
 fun TopPicks(
     screen: Screen,
+    trackRecord: TrackRecord?,
     listState: LazyListState,
     onOpen: (String) -> Unit,
+    onOpenTrackRecord: () -> Unit,
     onEditFilters: () -> Unit,
 ) {
     val shown = screen.topPicks
@@ -102,6 +105,7 @@ fun TopPicks(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
+        if (trackRecord != null) item { TrackRecordCard(trackRecord, onOpenTrackRecord) }
         itemsIndexed(shown, key = { _, s -> s.symbol }) { i, stock ->
             StockRow(stock, rank = i + 1, onClick = { onOpen(stock.symbol) })
         }

@@ -55,6 +55,7 @@ fun StockAiUi(
 
     var tab by rememberSaveable { mutableStateOf(Tab.PICKS) }
     var openSymbol by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTrackRecord by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showNotifications by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -63,11 +64,13 @@ fun StockAiUi(
     val picksList = rememberLazyListState()
     val allList = rememberLazyListState()
     val watchList = rememberLazyListState()
+    val trackRecordList = rememberLazyListState()
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
             tab = requestedTab
             openSymbol = null
+            showTrackRecord = false
             showFilters = false
             showNotifications = false
             onTabOpened()
@@ -87,6 +90,19 @@ fun StockAiUi(
             watched = open.symbol in state.watchlist,
             onToggleWatch = { viewModel.toggleWatch(open.symbol) },
             onBack = { openSymbol = null },
+        )
+        return
+    }
+
+    val trackRecord = state.trackRecord
+    if (showTrackRecord && trackRecord != null) {
+        BackHandler { showTrackRecord = false }
+        TrackRecordScreen(
+            record = trackRecord,
+            listState = trackRecordList,
+            // A stock that is no longer scored has no page to open.
+            onOpen = { if (rankings?.find(it) != null) openSymbol = it },
+            onBack = { showTrackRecord = false },
         )
         return
     }
@@ -149,7 +165,11 @@ fun StockAiUi(
                     val openStock = { symbol: String -> openSymbol = symbol }
                     when (tab) {
                         Tab.PICKS -> TopPicks(
-                            screen, picksList, openStock,
+                            screen, trackRecord, picksList, openStock,
+                            onOpenTrackRecord = {
+                                trackRecordList.requestScrollToItem(0)
+                                showTrackRecord = true
+                            },
                             onEditFilters = { showFilters = true },
                         )
                         Tab.ALL -> AllStocks(

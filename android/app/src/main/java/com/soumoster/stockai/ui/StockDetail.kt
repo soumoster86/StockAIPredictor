@@ -159,7 +159,7 @@ private fun shortlistNote(exclusions: Set<Exclusion>, stock: Stock, filters: Fil
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleMedium,
@@ -169,7 +169,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun Fact(label: String, value: String, note: String? = null) {
+internal fun Fact(label: String, value: String, note: String? = null) {
     Column(Modifier.semantics(mergeDescendants = true) {}) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

@@ -25,11 +25,11 @@ fun percent(value: Double?, decimals: Int = 1): String =
     if (value == null) MISSING else String.format(India, "%.${decimals}f%%", value * 100)
 
 /** "+0.64%" / "−0.74%" */
-fun signedPercent(value: Double?): String {
+fun signedPercent(value: Double?, decimals: Int = 2): String {
     if (value == null) return MISSING
-    val text = percent(kotlin.math.abs(value), 2)
+    val text = percent(kotlin.math.abs(value), decimals)
     return when {
-        text == percent(0.0, 2) -> text
+        text == percent(0.0, decimals) -> text
         value > 0 -> "+$text"
         else -> "−$text"
     }

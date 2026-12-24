@@ -76,6 +76,13 @@ Workflow: `.github/workflows/nightly-rankings.yml`
 - **Test runs:** set `max_symbols` when running by hand. Capped runs are not published.
 - **Manual:** GitHub → Actions → *Nightly rankings* → *Run workflow*
 - Writes/commits `rankings/rankings_latest.csv` + `rankings_meta.json`
+- Then runs `scripts/update_track_record.py`, which adds the day's top 8 to
+  `rankings/picks_history.csv` and rescores every past pick into
+  `rankings/track_record.json`. If this step fails, the rankings are still published and
+  the job is marked failed. **Don't delete `picks_history.csv`**; if it is lost,
+  `python scripts/update_track_record.py --backfill` rebuilds it from git history.
+  After changing the model or the shortlist rules, results before and after aren't
+  comparable: move `LIVE_SINCE` in that script and backfill to start again.
 - Uses `requirements-rankings.txt` (lighter than full UI deps), with every version
   fixed by `constraints-rankings.txt` so a new release can't break the job overnight.
   If Yahoo changes something, you may need to raise the `yfinance` version there.

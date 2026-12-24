@@ -1,10 +1,12 @@
 # StockAI Screener for Android
 
 A native Kotlin app that shows the nightly screener rankings on your phone. It has no
-server and no login: it downloads `rankings/rankings_latest.csv` and
-`rankings/rankings_meta.json` from the `main` branch on GitHub.
+server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` and
+`track_record.json` from `rankings/` on the `main` branch on GitHub.
 
 - **Top picks:** the web screener's shortlist, with the same filters and defaults.
+- **Track record:** how past top picks did against the Nifty 500, after costs. It scores the
+  default top 8, whatever filters you set.
 - **All stocks:** search and sort every scored stock.
 - **Watchlist:** starred stocks, saved on the phone.
 - **Stock details:** probability, Buy Score, risk, support, resistance, liquidity, and why a
@@ -14,7 +16,7 @@ server and no login: it downloads `rankings/rankings_latest.csv` and
 - **Offline:** the last downloaded rankings stay available. A banner says when they are out
   of date or GitHub can't be reached.
 
-Not included yet: live prices, full model analysis, charts and the journal.
+Not included yet: live prices, full model analysis, price charts and the journal.
 
 ## Build and install
 
@@ -39,7 +41,7 @@ Play, create your own signing key and change `signingConfig` in `app/build.gradl
 
 ## Things to know
 
-- **The GitHub repo must stay public.** If it becomes private, host the two files elsewhere and
+- **The GitHub repo must stay public.** If it becomes private, host the files elsewhere and
   change `RANKINGS_URL` in `app/build.gradle.kts`. Never put a GitHub token in the app.
 - **The shortlist logic exists twice:** `rank_buy_candidates` in `model.py` and
   `data/Screener.kt`. After changing the Python version, run

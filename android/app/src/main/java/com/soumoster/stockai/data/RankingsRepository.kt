@@ -23,7 +23,7 @@ class Update(val previous: Rankings?, val current: Rankings) {
  * thread.
  */
 class RankingsRepository(
-    private val cacheDir: File,
+    cacheDir: File,
     private val baseUrl: String,
     private val fetch: (String) -> String = ::httpGet,
 ) {
@@ -60,8 +60,8 @@ class RankingsRepository(
         if (stocks.isEmpty() || stocks.size != meta.scored) throw MismatchedRankingsException()
 
         // Metadata last: an interrupted save leaves old metadata, so the next refresh retries.
-        write(csvFile, csvText)
-        write(metaFile, metaText)
+        replaceFile(csvFile, csvText)
+        replaceFile(metaFile, metaText)
         val current = rankings(meta, stocks)
         _rankings.value = current
         return Update(previous, current)
@@ -69,16 +69,17 @@ class RankingsRepository(
 
     private fun rankings(meta: RankingsMeta, rows: List<Stock>) =
         Rankings(meta, rows.distinctBy { it.symbol })
-
-    private fun write(target: File, text: String) {
-        cacheDir.mkdirs()
-        val temp = File(cacheDir, "${target.name}.tmp")
-        temp.writeText(text)
-        Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-    }
 }
 
-private fun httpGet(url: String): String {
+/** Writes [text] to [target] in one step, so a crash can't leave half a file. */
+internal fun replaceFile(target: File, text: String) {
+    target.parentFile?.mkdirs()
+    val temp = File(target.path + ".tmp")
+    temp.writeText(text)
+    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+}
+
+internal fun httpGet(url: String): String {
     val connection = URL(url).openConnection() as HttpURLConnection
     // Applies to each of the server's addresses in turn. Some networks can't reach all of them,
     // so give up on a dead one quickly.
