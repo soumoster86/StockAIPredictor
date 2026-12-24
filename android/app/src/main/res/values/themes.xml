@@ -1,0 +1,7 @@
+<resources>
+    <color name="background">#0B0F14</color>
+    <color name="icon_background">#141A21</color>
+    <style name="Theme.StockAi" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

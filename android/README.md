@@ -1,0 +1,58 @@
+# StockAI Screener for Android
+
+A native Kotlin app that shows the nightly screener rankings on your phone. It has no
+server and no login: it downloads `rankings/rankings_latest.csv` and
+`rankings/rankings_meta.json` from the `main` branch on GitHub.
+
+- **Top picks:** the web screener's shortlist, with the same filters and defaults.
+- **All stocks:** search and sort every scored stock.
+- **Watchlist:** starred stocks, saved on the phone.
+- **Stock details:** probability, Buy Score, risk, support, resistance, liquidity, and why a
+  stock is or isn't shortlisted.
+- **Notifications:** optional, off until you tap the bell. One for new top picks, one for
+  starred stocks that join or leave the shortlist or move 5% or more in a day.
+- **Offline:** the last downloaded rankings stay available. A banner says when they are out
+  of date or GitHub can't be reached.
+
+Not included yet: live prices, full model analysis, charts and the journal.
+
+## Build and install
+
+Open this `android/` folder in Android Studio and press Run, or build from PowerShell with
+JDK 17 or newer (set `JAVA_HOME`):
+
+```powershell
+.\gradlew.bat assembleRelease
+```
+
+The app is written to `app/build/outputs/apk/release/app-release.apk`. With USB debugging on:
+
+```powershell
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+Or copy the APK to the phone and open it. Requires Android 8.0 or newer.
+
+The release build is signed with this computer's debug key, which is fine for your own phone.
+An APK built on another computer won't install over it without uninstalling first. For Google
+Play, create your own signing key and change `signingConfig` in `app/build.gradle.kts`.
+
+## Things to know
+
+- **The GitHub repo must stay public.** If it becomes private, host the two files elsewhere and
+  change `RANKINGS_URL` in `app/build.gradle.kts`. Never put a GitHub token in the app.
+- **The shortlist logic exists twice:** `rank_buy_candidates` in `model.py` and
+  `data/Screener.kt`. After changing the Python version, run
+  `python android/tools/make_fixtures.py` from the repo root, then the tests; they fail if the
+  two disagree.
+- **Notifications come from the phone, not a server.** About every three hours Android lets the
+  app check for new rankings and compare them with its saved copy. Some phones stop background
+  work to save battery; if notifications don't arrive, set the app's battery use to
+  *Unrestricted* in Android settings. Rankings you have already opened in the app don't notify.
+- `surveillance.csv` exclusions are not applied in the app.
+
+## Test
+
+```powershell
+.\gradlew.bat testDebugUnitTest
+```

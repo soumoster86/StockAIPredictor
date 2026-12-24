@@ -1,0 +1,185 @@
+package com.soumoster.stockai.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.soumoster.stockai.R
+import com.soumoster.stockai.ScreenerViewModel
+
+enum class Tab(val label: String, val title: String, @param:DrawableRes val icon: Int) {
+    PICKS("Top picks", "Top picks", R.drawable.ic_trending_up),
+    ALL("All stocks", "All stocks", R.drawable.ic_search),
+    WATCHLIST("Watchlist", "Watchlist", R.drawable.ic_star),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StockAiUi(
+    requestedTab: Tab?,
+    onTabOpened: () -> Unit,
+    viewModel: ScreenerViewModel = viewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshIfOld()
+        onPauseOrDispose { }
+    }
+
+    var tab by rememberSaveable { mutableStateOf(Tab.PICKS) }
+    var openSymbol by rememberSaveable { mutableStateOf<String?>(null) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showNotifications by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(Sort.PROBABILITY) }
+    // Held here so each list keeps its place while a stock is open.
+    val picksList = rememberLazyListState()
+    val allList = rememberLazyListState()
+    val watchList = rememberLazyListState()
+
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null) {
+            tab = requestedTab
+            openSymbol = null
+            showFilters = false
+            showNotifications = false
+            onTabOpened()
+        }
+    }
+
+    val rankings = state.rankings
+    val screen = state.screen
+    val open = openSymbol?.let { rankings?.find(it) }
+    if (open != null && rankings != null && screen != null) {
+        BackHandler { openSymbol = null }
+        StockDetail(
+            stock = open,
+            rankings = rankings,
+            screen = screen,
+            filters = state.filters,
+            watched = open.symbol in state.watchlist,
+            onToggleWatch = { viewModel.toggleWatch(open.symbol) },
+            onBack = { openSymbol = null },
+        )
+        return
+    }
+
+    BackHandler(enabled = tab != Tab.PICKS) { tab = Tab.PICKS }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(tab.title)
+                        if (rankings != null) {
+                            Text(
+                                "Updated ${timestamp(rankings.meta.generatedAt)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showNotifications = true }) {
+                        Icon(
+                            painterResource(R.drawable.ic_notifications),
+                            contentDescription = "Notifications",
+                            tint = if (state.notifications.any) MaterialTheme.colorScheme.primary
+                            else LocalContentColor.current,
+                        )
+                    }
+                    if (tab == Tab.PICKS && rankings != null) {
+                        IconButton(onClick = { showFilters = true }) {
+                            Icon(painterResource(R.drawable.ic_tune), contentDescription = "Filters")
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach {
+                    NavigationBarItem(
+                        selected = tab == it,
+                        onClick = { tab = it },
+                        icon = { Icon(painterResource(it.icon), contentDescription = null) },
+                        label = { Text(it.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = state.loading && rankings != null,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when {
+                rankings != null && screen != null -> Column(Modifier.fillMaxSize()) {
+                    StatusBanner(rankings, state.error)
+                    val openStock = { symbol: String -> openSymbol = symbol }
+                    when (tab) {
+                        Tab.PICKS -> TopPicks(
+                            screen, picksList, openStock,
+                            onEditFilters = { showFilters = true },
+                        )
+                        Tab.ALL -> AllStocks(
+                            rankings, query, { query = it }, sort, { sort = it }, allList, openStock,
+                        )
+                        Tab.WATCHLIST -> Watchlist(
+                            rankings, state.watchlist, watchList, openStock, viewModel::toggleWatch,
+                        )
+                    }
+                }
+                state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+                else -> FirstLoadFailed(state.error, viewModel::refresh)
+            }
+        }
+    }
+
+    if (showNotifications) {
+        NotificationSheet(
+            settings = state.notifications,
+            topPicks = state.filters.show,
+            onChange = viewModel::setNotifications,
+            onDismiss = { showNotifications = false },
+        )
+    }
+    if (showFilters) {
+        FilterSheet(
+            filters = state.filters,
+            matches = screen?.shortlist?.size ?: 0,
+            onChange = viewModel::setFilters,
+            onDismiss = { showFilters = false },
+        )
+    }
+}
