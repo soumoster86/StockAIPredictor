@@ -59,7 +59,7 @@ fun StockAiUi(
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showNotifications by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var sort by rememberSaveable { mutableStateOf(Sort.PROBABILITY) }
+    var sort by rememberSaveable { mutableStateOf<Sort?>(null) }
     // Held here so each list keeps its place while a stock is open.
     val picksList = rememberLazyListState()
     val allList = rememberLazyListState()
@@ -173,7 +173,7 @@ fun StockAiUi(
                             onEditFilters = { showFilters = true },
                         )
                         Tab.ALL -> AllStocks(
-                            rankings, query, { query = it }, sort, { sort = it }, allList, openStock,
+                            rankings, query, { query = it }, sort ?: defaultSort(rankings), { sort = it }, allList, openStock,
                         )
                         Tab.WATCHLIST -> Watchlist(
                             rankings, state.watchlist, watchList, openStock, viewModel::toggleWatch,
@@ -198,6 +198,7 @@ fun StockAiUi(
         FilterSheet(
             filters = state.filters,
             matches = screen?.shortlist?.size ?: 0,
+            byMomentum = screen?.byMomentum ?: true,
             onChange = viewModel::setFilters,
             onDismiss = { showFilters = false },
         )

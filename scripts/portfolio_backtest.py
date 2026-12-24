@@ -2,15 +2,14 @@
 """Offline portfolio backtest of the screener → rankings/portfolio_*.
 
 Fits a pooled model on the early part of history only, then runs the
-screener as a real portfolio over the later, unseen part: top-N by Buy
-Score from the top 5% of the liquid universe on the 10-day model, reviewed
-every 10 trading days, next-open fills, NSE costs, circuit locks, liquidity floor,
+screener as a real portfolio over the later, unseen part: the top N by
+Momentum from the liquid universe, reviewed every 10 trading days, next-open fills, NSE costs, circuit locks, liquidity floor,
 cash at the risk-free rate — compared with Nifty benchmarks.
 
     python scripts/portfolio_backtest.py                       # full universe
     python scripts/portfolio_backtest.py --max 300             # smoke test
     python scripts/portfolio_backtest.py --top-n 15 --rebalance 20
-    python scripts/portfolio_backtest.py --horizon 1 --rebalance 5 --absolute  # old screener
+    python scripts/portfolio_backtest.py --rank-by buy_score   # the ranking before momentum
     python scripts/portfolio_backtest.py --model Ensemble      # slow, closer to app
 
 Then commit/sync the rankings/ folder; the Scanner tab shows the result.
@@ -89,7 +88,9 @@ def main():
     ap.add_argument("--min-prob", type=float, default=DEFAULT_MIN_PROB,
                     help="Absolute entry cutoff (used only with --absolute)")
     ap.add_argument("--min-quantile", type=float, default=DEFAULT_MIN_QUANTILE,
-                    help="Relative entry: probability in the top (1 - q) of the liquid universe")
+                    help="Relative entry: in the top (1 - q) of the liquid universe")
+    ap.add_argument("--rank-by", choices=["momentum", "buy_score"], default="momentum",
+                    help="momentum: the live screener; buy_score: the model-based rule before it")
     ap.add_argument("--absolute", action="store_true",
                     help="Use the old absolute cutoff (--min-prob) instead of --min-quantile")
     ap.add_argument("--require-edge", action="store_true",
@@ -127,7 +128,7 @@ def main():
         rebalance_days=args.rebalance, min_prob=args.min_prob, max_risk=args.max_risk,
         min_turnover=args.min_turnover_cr * 1e7, horizon=args.horizon, progress=progress,
         min_quantile=None if args.absolute else args.min_quantile,
-        require_edge=args.require_edge)
+        require_edge=args.require_edge, rank_by=args.rank_by)
 
     curves = {"Screener portfolio": equity}
     bench_stats = {}
@@ -159,14 +160,15 @@ def main():
             "min_prob": args.min_prob, "risk_free_rate": RISK_FREE_RATE,
             "min_quantile": None if args.absolute else args.min_quantile,
             "require_edge": args.require_edge,
+            "rank_by": args.rank_by,
         },
         "stats": stats,
         "benchmarks": bench_stats,
         "caveats": [
             SURVIVORSHIP_NOTE,
-            "The ranking model here is refit on early history only, so it is "
-            "weaker than the deployed global model is on recent data — but "
-            "this is the only honest way to test it.",
+            "Momentum was chosen after comparing several rankings on 2018-2022, "
+            "so those years look better here than a fresh test would. 2023 "
+            "onwards was not used to choose it.",
             "The Nifty 500 benchmark is a price index (excludes ~1.3%/yr of "
             "dividends); the Nifty 50 ETF includes dividends net of fees.",
             "Taxes (STCG at 20%) are not deducted.",

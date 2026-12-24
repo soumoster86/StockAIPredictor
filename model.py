@@ -52,6 +52,14 @@ PLAN_MAX_HOLD_DAYS = 20  # plan expiry — matches journal.MAX_HOLD_DAYS
 SCREEN_HORIZON = 10
 SCREEN_TOP_PCT = 0.05
 SCREEN_REVIEW_DAYS = 10
+# What the shortlist is ranked on. In a walk-forward test (2018 to Sep 2026,
+# next-open fills, real costs) price momentum did best and beat the Nifty 500,
+# both in the years used to choose it and in the later years kept aside to
+# check it. Ranking on the model's probability or on Buy Score lost to the
+# index. See README, "How the shortlist is ranked".
+MOMENTUM_SKIP = 21            # leave out the latest month: it tends to reverse
+MOMENTUM_WINDOWS = {"Momentum 12m": 252, "Momentum 6m": 126}
+MOMENTUM_MIN_TURNOVER_CR = 1.0   # stocks the 0-100 score is measured against
 
 MODEL_TYPES = ["Ensemble (NN + XGBoost + RF)", "Neural Network", "LSTM", "GRU"]
 
@@ -1145,6 +1153,61 @@ def buy_score(probability, accuracy=None, baseline=None, risk=None,
     return float(np.clip(score, 0.0, 100.0))
 
 
+def momentum_inputs(close):
+    """Risk-adjusted 12- and 6-month price moves, both ending a month ago.
+
+    Each is the log return divided by the stock's daily volatility over the
+    past year, so a steady climb beats a few wild days. None when the stock
+    has less than a year of prices."""
+    log_price = np.log(pd.Series(close, dtype=float))
+    longest = max(MOMENTUM_WINDOWS.values())
+    vol = float(log_price.diff().tail(longest).std())
+    if len(log_price) <= longest or not vol > 0:
+        return dict.fromkeys(MOMENTUM_WINDOWS)
+    recent = log_price.iloc[-1 - MOMENTUM_SKIP]
+    return {name: float((recent - log_price.iloc[-1 - days]) / vol)
+            for name, days in MOMENTUM_WINDOWS.items()}
+
+
+def add_momentum_score(df):
+    """Add `Momentum`, 0-100: where each stock's price trend ranks among the
+    stocks that trade enough to buy, averaged over the two windows.
+
+    The score is relative, so recompute it whenever rows are added. Tables
+    without the inputs (saved before momentum existed) come back unchanged."""
+    if df is None or df.empty or not set(MOMENTUM_WINDOWS) <= set(df.columns):
+        return df
+    liquid = pd.Series(True, index=df.index)
+    if "Traded Value" in df.columns:
+        traded = pd.to_numeric(df["Traded Value"], errors="coerce").fillna(0)
+        liquid = traded >= MOMENTUM_MIN_TURNOVER_CR
+    ranks = []
+    for name in MOMENTUM_WINDOWS:
+        values = pd.to_numeric(df[name], errors="coerce")
+        pool = np.sort(values[liquid].dropna().to_numpy())
+        if not len(pool):
+            return df.assign(Momentum=np.nan)
+        # Mid-rank, so ties share a place.
+        place = (np.searchsorted(pool, values, "left")
+                 + np.searchsorted(pool, values, "right")) / 2
+        ranks.append(pd.Series(place / len(pool), index=df.index).where(values.notna()))
+    return df.assign(Momentum=((ranks[0] + ranks[1]) * 50).round(2))
+
+
+def sort_rankings(df):
+    """Best first: by momentum, or by Buy Score in tables that predate it."""
+    keys = [c for c in ("Momentum", "Buy Score", "Probability Up") if c in df.columns]
+    if df.empty or not keys:
+        return df
+    return df.sort_values(keys, ascending=False).reset_index(drop=True)
+
+
+def ranking_column(df):
+    """The column a rankings table is ranked on."""
+    has_momentum = "Momentum" in df.columns and df["Momentum"].notna().any()
+    return "Momentum" if has_momentum else "Buy Score"
+
+
 def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
                         require_edge=False, top_n=10, min_turnover_cr=1.0,
                         exclude_tight_band=True, exclude_symbols=None,
@@ -1152,11 +1215,11 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
     """Filter and rank a scan DataFrame into best long candidates.
 
     Expects columns produced by `run_scan` (Screen, Probability Up, …).
-    Entry is relative by default: names whose probability is in the top
-    `top_pct` of the scored, liquid universe — so the shortlist adapts to
-    the label's base rate instead of waiting for an absolute cutoff that
-    rarely fires. With `top_pct=None`, entry is absolute (Screen == BUY and
-    probability ≥ `min_prob`). `require_edge` (accuracy ≥ majority
+    By default the shortlist is the top `top_pct` of the scored, liquid
+    universe by Momentum, strongest first. Tables saved before momentum
+    existed use the rule of their time: top `top_pct` by probability, sorted
+    by Buy Score. With `top_pct=None`, entry is absolute (Screen == BUY and
+    probability ≥ `min_prob`), sorted by Buy Score. `require_edge` (accuracy ≥ majority
     baseline) is off by default: with a ~40% base rate the always-"no"
     baseline scores ~60% and the filter rejects nearly everything.
     Tradability filters apply when their columns are present (older
@@ -1164,7 +1227,7 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
     than that many ₹ crore a day; `exclude_tight_band` drops names whose
     recent circuit locks show a 2%/5% band (surveillance / trade-to-trade);
     `exclude_symbols` drops a user-supplied surveillance list.
-    Returns a copy sorted by Buy Score descending (empty if none qualify).
+    Returns a ranked copy (empty if none qualify).
     """
     if scan_df is None or len(scan_df) == 0:
         return pd.DataFrame()
@@ -1183,15 +1246,17 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
             ))
         df["Buy Score"] = scores
 
-    if top_pct is not None and "Probability Up" in df.columns:
+    by = ranking_column(df) if top_pct is not None else "Buy Score"
+    entry = "Momentum" if by == "Momentum" else "Probability Up"
+    if top_pct is not None and entry in df.columns:
         pool = df
         if min_turnover_cr and "Traded Value" in df.columns:
             tv = pd.to_numeric(df["Traded Value"], errors="coerce").fillna(0)
             pool = df[tv >= float(min_turnover_cr)]
         if pool.empty:
             return pool.copy()
-        cut = float(pool["Probability Up"].quantile(1.0 - float(top_pct)))
-        buys = df[df["Probability Up"] >= cut].copy()
+        cut = float(pool[entry].quantile(1.0 - float(top_pct)))
+        buys = df[df[entry] >= cut].copy()
     else:
         buys = df[df["Screen"] == "BUY"].copy() if "Screen" in df.columns else df.copy()
         if "Probability Up" in buys.columns:
@@ -1215,7 +1280,7 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
     if buys.empty:
         return buys
 
-    buys = buys.sort_values("Buy Score", ascending=False).reset_index(drop=True)
+    buys = buys.sort_values(by, ascending=False, kind="stable").reset_index(drop=True)
     if "Rank" in buys.columns:
         buys = buys.drop(columns=["Rank"])
     buys.insert(0, "Rank", range(1, len(buys) + 1))

@@ -27,6 +27,8 @@ data class Stock(
     val tradedValueCr: Double?,
     val priceBand: Double?,
     val buyScore: Double?,
+    /** 0–100: how the price trend ranks among liquid stocks. Null in files made before it existed. */
+    val momentum: Double?,
 ) {
     /** "RELIANCE.NS" → "RELIANCE" */
     val ticker: String get() = symbol.substringBeforeLast('.')
@@ -56,6 +58,9 @@ data class Rankings(val meta: RankingsMeta, val stocks: List<Stock>) {
         if (sortedProbabilities.isEmpty()) null else quantile(sortedProbabilities, 0.5)
 
     private val bySymbol = stocks.associateBy { it.symbol }
+
+    /** What the shortlist is ranked on: momentum, or the older model-based rule in older files. */
+    val rankedByMomentum: Boolean = stocks.any { it.momentum != null }
 
     fun find(symbol: String): Stock? = bySymbol[symbol]
 
@@ -105,6 +110,7 @@ fun parseRankings(csv: String): List<Stock> {
             tradedValueCr = number("Traded Value"),
             priceBand = number("Price Band"),
             buyScore = number("Buy Score"),
+            momentum = number("Momentum"),
         )
     }
 }

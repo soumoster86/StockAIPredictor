@@ -6,12 +6,15 @@
   "skipTightBand": true,
   "requireEdge": false,
   "symbols": [
-   "RAMCOCEM.NS",
-   "JPPOWER.NS",
-   "SDBL.NS",
-   "STEELXIND.NS",
-   "CREDITACC.NS",
-   "KPEL.NS"
+   "SBC.NS",
+   "SANSERA.NS",
+   "WELSPUNLIV.NS",
+   "GHCLTEXTIL.NS",
+   "WELCORP.NS",
+   "SKYGOLD.NS",
+   "ALIVUS.NS",
+   "BLISSGVS.NS",
+   "NAVINFLUOR.NS"
   ]
  },
  {
@@ -21,12 +24,16 @@
   "skipTightBand": false,
   "requireEdge": false,
   "symbols": [
-   "RAMCOCEM.NS",
-   "JPPOWER.NS",
-   "SDBL.NS",
-   "STEELXIND.NS",
-   "CREDITACC.NS",
-   "KPEL.NS"
+   "SBC.NS",
+   "SANSERA.NS",
+   "WELSPUNLIV.NS",
+   "GHCLTEXTIL.NS",
+   "WELCORP.NS",
+   "SKYGOLD.NS",
+   "ALIVUS.NS",
+   "BLISSGVS.NS",
+   "NAVINFLUOR.NS",
+   "TIRUPATIFL.NS"
   ]
  },
  {
@@ -36,7 +43,9 @@
   "skipTightBand": true,
   "requireEdge": true,
   "symbols": [
-   "JPPOWER.NS"
+   "WELSPUNLIV.NS",
+   "WELCORP.NS",
+   "BLISSGVS.NS"
   ]
  },
  {
@@ -46,12 +55,12 @@
   "skipTightBand": false,
   "requireEdge": false,
   "symbols": [
-   "WALCHANNAG.NS",
-   "MCLEODRUSS.NS",
-   "TCIEXP.NS",
-   "WAAREEENER.NS",
-   "REPL.NS",
-   "LATTEYS.NS"
+   "SUPREMEENG.NS",
+   "SBC.NS",
+   "ONELIFECAP.NS",
+   "CUPID.NS",
+   "UYFINCORP.NS",
+   "TBZ.NS"
   ]
  },
  {
@@ -61,24 +70,22 @@
   "skipTightBand": true,
   "requireEdge": false,
   "symbols": [
-   "ANURAS.NS",
-   "TATACONSUM.NS",
-   "COLPAL.NS",
-   "FINEORG.NS",
-   "FLUOROCHEM.NS",
-   "LT.NS",
-   "RAMCOCEM.NS",
-   "ADANIENSOL.NS",
-   "NORTHARC.NS",
-   "VTL.NS",
-   "CLEAN.NS",
-   "ANANDRATHI.NS",
-   "PAISALO.NS",
-   "KOTAKBANK.NS",
-   "ACUTAAS.NS",
+   "SBC.NS",
    "SANSERA.NS",
+   "WELCORP.NS",
+   "ALIVUS.NS",
+   "NAVINFLUOR.NS",
+   "PNB.NS",
+   "AKUMS.NS",
+   "ICICIBANK.NS",
    "ETERNAL.NS",
-   "LAURUSLABS.NS"
+   "RKFORGE.NS",
+   "ASAHIINDIA.NS",
+   "GABRIEL.NS",
+   "IPCALAB.NS",
+   "TIPSMUSIC.NS",
+   "PETRONET.NS",
+   "JSWINFRA.NS"
   ]
  },
  {
@@ -88,11 +95,9 @@
   "skipTightBand": true,
   "requireEdge": true,
   "symbols": [
-   "ANURAS.NS",
-   "FLUOROCHEM.NS",
-   "LT.NS",
-   "ADANIENSOL.NS",
-   "PCJEWELLER.NS"
+   "WELSPUNLIV.NS",
+   "WELCORP.NS",
+   "PNB.NS"
   ]
  },
  {

@@ -12,9 +12,10 @@ candidates in the universe". This module tests that promise honestly:
      peeks into the test period. (The deployed global model is refit on ALL
      history, so it can never be backtested fairly — we fit our own.)
   2. Same ranking as the screener. At each rebalance close, every stock is
-     scored point-in-time: probability > entry threshold, risk ≤ cap, model
-     accuracy ≥ baseline (from predictions whose outcomes were already
-     known), ranked by buy_score() with the same R:R / support inputs.
+     scored point-in-time: the top slice by Momentum, risk ≤ cap, no tight
+     price band. `rank_by="buy_score"` replays the earlier rule instead:
+     probability above the entry threshold, ranked by buy_score() with the
+     same R:R / support inputs.
   3. Real trading. Equal-weight top N, integer shares, orders at the next
      open, NSE costs and liquidity slippage, circuit-locked sessions
      blocked (retried next day), a liquidity floor on traded value, a hold
@@ -48,14 +49,17 @@ from execution import (
 )
 from model import (
     DEFAULT_THRESHOLDS,
+    MOMENTUM_WINDOWS,
     SCREEN_REVIEW_DAYS,
     SCREEN_TOP_PCT,
+    add_momentum_score,
     buy_score,
     compute_risk_score,
     compute_trade_plan,
     find_support_resistance,
     make_fast_predictor,
     make_predictor,
+    momentum_inputs,
     pool_training_data,
 )
 
@@ -196,13 +200,20 @@ def trailing_accuracy(frames, probs, start, horizon=1):
 def rank_candidates(frames, d, probs_row, adv_row, acc_row, base_row, held=(),
                     top_n=DEFAULT_TOP_N, min_prob=DEFAULT_MIN_PROB,
                     max_risk=DEFAULT_MAX_RISK, min_turnover=DEFAULT_MIN_TURNOVER,
-                    min_quantile=None, require_edge=True):
+                    min_quantile=None, require_edge=True, momentum_row=None):
     """Screener ranking at date d using only data known at d's close.
+
+    With `momentum_row` (Momentum scores at d) this is the live rule: the top
+    (1 − `min_quantile`) of the liquid universe by momentum, strongest first.
+    Without it, the earlier model-based rule:
 
     Entry is absolute (probability > `min_prob`, as the app's screener) or,
     with `min_quantile`, relative: probability in the top (1 − q) of that
     day's liquid universe — robust to the label's base rate drifting away
     from 50%. Returns symbols sorted by Buy Score (best first)."""
+    if momentum_row is not None:
+        return _rank_by_momentum(frames, d, momentum_row, adv_row, max_risk,
+                                 min_turnover, min_quantile)
     liquid = adv_row.reindex(probs_row.index) >= min_turnover
     if min_quantile is not None:
         pool_probs = probs_row[liquid]
@@ -241,6 +252,38 @@ def rank_candidates(frames, d, probs_row, adv_row, acc_row, base_row, held=(),
     return [sym for _, sym in sorted(scored, reverse=True)]
 
 
+def _rank_by_momentum(frames, d, momentum_row, adv_row, max_risk, min_turnover, min_quantile):
+    q = DEFAULT_MIN_QUANTILE if min_quantile is None else min_quantile
+    liquid = momentum_row[adv_row.reindex(momentum_row.index) >= min_turnover].dropna()
+    if liquid.empty:
+        return []
+    ranked = []
+    for sym in liquid[liquid >= liquid.quantile(q)].sort_values(ascending=False).index:
+        hist = frames[sym].loc[:d]
+        if len(hist) < MIN_HISTORY or compute_risk_score(hist)["score"] > max_risk:
+            continue
+        band = price_band_hint(hist)
+        if band is None or band > TIGHT_BAND:
+            ranked.append(sym)
+    return ranked
+
+
+def momentum_scores(frames, adv, dates):
+    """Momentum (0-100) at each date → DataFrame dates × symbols, from prices
+    known at that close. `adv` is traded value in rupees, dates × symbols."""
+    rows = {}
+    for d in dates:
+        inputs = {}
+        for sym, frame in frames.items():
+            seen = frame.index.searchsorted(d, side="right")
+            if seen and frame.index[seen - 1] == d:
+                inputs[sym] = momentum_inputs(frame["Close"].iloc[max(seen - 260, 0):seen])
+        table = pd.DataFrame.from_dict(inputs, orient="index", columns=list(MOMENTUM_WINDOWS))
+        table["Traded Value"] = adv.loc[d].reindex(table.index) / 1e7
+        rows[d] = add_momentum_score(table)["Momentum"] if len(table) else pd.Series(dtype=float)
+    return pd.DataFrame(rows).T
+
+
 def select_portfolio(ranked, held, top_n=DEFAULT_TOP_N, buffer=HOLD_BUFFER):
     """Keep holdings that still rank inside top_n × buffer; fill the rest
     with the best new names."""
@@ -262,8 +305,10 @@ def simulate_portfolio(frames, probs, start, end=None, capital=DEFAULT_CAPITAL,
                        min_prob=DEFAULT_MIN_PROB, max_risk=DEFAULT_MAX_RISK,
                        min_turnover=DEFAULT_MIN_TURNOVER, horizon=1,
                        rf=RISK_FREE_RATE, buffer=HOLD_BUFFER, progress=None,
-                       min_quantile=None, require_edge=True):
+                       min_quantile=None, require_edge=True, rank_by="buy_score"):
     """Run the screener as a portfolio from `start` to `end`.
+
+    `rank_by`: "momentum" (what the screener does now) or "buy_score".
 
     Returns (equity Series, trades DataFrame, stats dict)."""
     frames = {s: d for s, d in frames.items() if s in probs.columns}
@@ -291,6 +336,9 @@ def simulate_portfolio(frames, probs, start, end=None, capital=DEFAULT_CAPITAL,
     acc, base = trailing_accuracy(frames, probs, calendar[0], horizon)
     acc, base = acc.reindex(calendar), base.reindex(calendar)
     p_cal = probs.reindex(calendar)
+    momentum = None
+    if rank_by == "momentum":
+        momentum = momentum_scores(frames, adv, calendar[:-1:rebalance_days])
 
     rf_d = daily_rate(rf)
     cash = float(capital)
@@ -345,7 +393,8 @@ def simulate_portfolio(frames, probs, start, end=None, capital=DEFAULT_CAPITAL,
                 frames, d, p_cal.loc[d].dropna(), adv.loc[d], acc.loc[d], base.loc[d],
                 held=list(shares), top_n=top_n, min_prob=min_prob,
                 max_risk=max_risk, min_turnover=min_turnover,
-                min_quantile=min_quantile, require_edge=require_edge)
+                min_quantile=min_quantile, require_edge=require_edge,
+                momentum_row=None if momentum is None else momentum.loc[d])
             target = select_portfolio(ranked, list(shares), top_n, buffer)
             pending_sells = {s for s in shares if s not in target}
             pending_buys = {s: value / top_n for s in target if s not in shares}

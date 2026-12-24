@@ -34,7 +34,7 @@ def growth(rate):
 def history(*rows):
     return pd.DataFrame(
         [{"Published": p, "Rank": i, "Symbol": s, "Name": s, "Price": 1.0,
-          "Probability Up": 0.5, "Buy Score": 50.0} for i, (p, s) in enumerate(rows, 1)])
+          "Probability Up": 0.5, "Buy Score": 50.0, "Method": "Buy Score"} for i, (p, s) in enumerate(rows, 1)])
 
 
 def after_close(day):
@@ -134,3 +134,20 @@ def test_load_track_record_tolerates_missing_or_damaged_files(tmp_path):
     rec = score_history(history((after_close(20), "A")), {"A": growth(0.0)}, growth(0.0))
     path.write_text(json.dumps(rec), encoding="utf-8")
     assert load_track_record(tmp_path)["summary"]["closed"] == 1
+
+
+def test_each_ranking_method_is_also_scored_on_its_own():
+    h = history((after_close(20), "A"), (after_close(40), "B")).assign(
+        Method=["Buy Score", "Momentum"])
+    rec = score_history(h, {"A": growth(-0.01), "B": growth(0.01)}, growth(0.002))
+    new, old = rec["methods"]
+    assert (new["method"], old["method"]) == ("Momentum", "Buy Score")
+    assert new["total_return"] > 0 > old["total_return"]
+    assert (old["first_buy"], old["last"]) == (str(DAYS[21].date()), str(DAYS[30].date()))
+    assert rec["summary"]["closed"] == new["closed"] + old["closed"] == 2   # nothing dropped
+
+
+def test_history_saved_before_momentum_is_labelled(tmp_path):
+    path = tmp_path / "h.csv"
+    history((after_close(20), "A")).drop(columns="Method").to_csv(path, index=False)
+    assert load_history(path)["Method"].tolist() == ["Buy Score"]

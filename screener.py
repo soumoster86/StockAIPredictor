@@ -19,14 +19,17 @@ import pandas as pd
 from data import add_features, fetch_index, fetch_many
 from execution import price_band_hint, traded_value
 from model import (
+    add_momentum_score,
     buy_score,
     compute_risk_score,
     compute_trade_plan,
     find_support_resistance,
     global_model_available,
     load_screen_model,
+    momentum_inputs,
     quick_scan,
     quick_scan_global,
+    sort_rankings,
 )
 
 SCAN_BATCH = 80
@@ -44,6 +47,7 @@ RESULT_COLUMNS = [
     "Name", "Symbol", "Price", "Day", "Screen", "Probability Up", "Rating",
     "Test Acc", "Baseline", "Model", "Risk", "Reward Risk",
     "To Support", "To Resistance", "Traded Value", "Price Band", "Buy Score",
+    "Momentum", "Momentum 12m", "Momentum 6m",
 ]
 # Optional user-maintained list of scrips under exchange surveillance
 # (ASM / GSM / trade-to-trade). Columns: Symbol[, Reason]. See README.
@@ -98,7 +102,7 @@ def slice_scan_batch(stock_items, offset=0, batch_size=SCAN_BATCH):
 
 
 def merge_scan_frames(existing, new_df):
-    """Append a batch; newest Symbol wins; sort by Buy Score."""
+    """Append a batch; newest Symbol wins; rescore momentum; best first."""
     if new_df is None or (isinstance(new_df, pd.DataFrame) and new_df.empty):
         if existing is None:
             return pd.DataFrame()
@@ -110,11 +114,7 @@ def merge_scan_frames(existing, new_df):
         out = pd.concat([old, new_df], ignore_index=True)
         if "Symbol" in out.columns:
             out = out.drop_duplicates(subset=["Symbol"], keep="last")
-    if not out.empty and "Buy Score" in out.columns:
-        out = out.sort_values(
-            ["Buy Score", "Probability Up"], ascending=False,
-        ).reset_index(drop=True)
-    return out
+    return sort_rankings(add_momentum_score(out))
 
 
 def score_batch(batch_items, index_close=None, global_bundle=None, price_map=None):
@@ -175,6 +175,7 @@ def score_batch(batch_items, index_close=None, global_bundle=None, price_map=Non
                     prob, scan["accuracy"], scan["baseline"],
                     r["score"], rr, to_sup,
                 ),
+                **momentum_inputs(d["Close"]),
             })
         except Exception as e:
             failures.append((sym, str(e)[:60]))
@@ -219,11 +220,7 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
         if offset < total and pause_s > 0:
             time.sleep(pause_s)
 
-    df = pd.DataFrame(all_rows)
-    if not df.empty and "Buy Score" in df.columns:
-        df = df.sort_values(
-            ["Buy Score", "Probability Up"], ascending=False,
-        ).reset_index(drop=True)
+    df = sort_rankings(add_momentum_score(pd.DataFrame(all_rows)))
 
     meta = {
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -318,10 +315,7 @@ def load_rankings(directory=None, max_age_hours=DEFAULT_MAX_AGE_HOURS):
     if df.empty or "Symbol" not in df.columns:
         return pd.DataFrame(), meta or None
 
-    if "Buy Score" in df.columns:
-        df = df.sort_values(
-            ["Buy Score", "Probability Up"], ascending=False,
-        ).reset_index(drop=True)
+    df = sort_rankings(df)
 
     meta = meta or {}
     meta["source"] = "precomputed"
@@ -338,8 +332,4 @@ def filter_rankings_to_watchlist(df, stocks: dict):
     if out.empty:
         return out
     out["Name"] = out["Symbol"].astype(str).str.upper().map(sym_to_name)
-    if "Buy Score" in out.columns:
-        out = out.sort_values(
-            ["Buy Score", "Probability Up"], ascending=False,
-        ).reset_index(drop=True)
-    return out
+    return sort_rankings(out)

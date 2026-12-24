@@ -499,6 +499,7 @@ def pick_card_html(
     name: str,
     prob_pct: float,
     score: float,
+    score_label: str,
     price_s: str,
     day_s: str,
     risk_s: str,
@@ -563,12 +564,12 @@ def pick_card_html(
     <span style="display:inline-flex;align-items:center;gap:0.35rem;
                  padding:0.28rem 0.7rem;border-radius:999px;font-size:0.78rem;
                  font-weight:700;background:rgba(54,179,126,0.16);color:{ACCENT};
-                 border:1px solid rgba(54,179,126,0.35);">Screen BUY · {prob_pct:.0f}%</span>
+                 border:1px solid rgba(54,179,126,0.35);">Chance {prob_pct:.0f}%</span>
     <span style="display:inline-flex;align-items:center;padding:0.28rem 0.65rem;
                  border-radius:999px;font-size:0.78rem;font-weight:800;
                  background:{score_bg};color:{score_fg};
                  border:1px solid rgba(255,255,255,0.08);
-                 font-variant-numeric:tabular-nums;">Score {score:.0f}</span>
+                 font-variant-numeric:tabular-nums;">{html_lib.escape(score_label)} {score:.0f}</span>
   </div>
   <div style="font-size:1.15rem;font-weight:800;color:{TEXT};letter-spacing:-0.02em;
               line-height:1.2;">{sym}</div>

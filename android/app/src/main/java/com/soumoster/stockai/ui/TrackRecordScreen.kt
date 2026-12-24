@@ -51,7 +51,7 @@ import kotlin.math.floor
 
 /** One-line result above the top picks; opens the full record. */
 @Composable
-fun TrackRecordCard(record: TrackRecord, onOpen: () -> Unit) {
+fun TrackRecordCard(record: TrackRecord, byMomentum: Boolean, onOpen: () -> Unit) {
     Card(
         onClick = onOpen,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -64,6 +64,17 @@ fun TrackRecordCard(record: TrackRecord, onOpen: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
             )
             Totals(record)
+            if (byMomentum) {
+                Text(
+                    if (record.methods.size > 1) {
+                        "Includes picks from the earlier Buy Score ranking. Tap to see each on its own."
+                    } else {
+                        "From the earlier Buy Score ranking. Momentum has no live results yet."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -151,6 +162,17 @@ fun TrackRecordScreen(
                             "The Nifty 500 averaged ${signedPercent(record.averageNifty, 1)} over the same days.",
                         )
                         Fact("Picks that beat the Nifty 500", percent(record.beatNifty, 0))
+                    }
+                    if (record.methods.size > 1) {
+                        Section("By ranking method")
+                        record.methods.forEach {
+                            Fact(
+                                it.method,
+                                signedPercent(it.totalReturn, 1),
+                                "Nifty 500 ${signedPercent(it.totalNifty, 1)}, ${date(it.firstBuy)} to " +
+                                    "${date(it.last)}. Finished picks: ${it.closed}.",
+                            )
+                        }
                     }
                     Section("Past picks")
                     Text(notes(record), style = MaterialTheme.typography.bodySmall, color = muted)

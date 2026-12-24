@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from execution import market_frame
-from model import SCREEN_HORIZON, rank_buy_candidates
+from model import SCREEN_HORIZON, rank_buy_candidates, ranking_column
 
 ROOT = Path(__file__).resolve().parent
 HISTORY_CSV = "picks_history.csv"
@@ -35,6 +35,7 @@ MAX_LISTED = 240               # most recent picks written out one by one
 
 HISTORY_COLUMNS = [
     "Published", "Rank", "Symbol", "Name", "Price", "Probability Up", "Buy Score",
+    "Method",
 ]
 
 
@@ -43,14 +44,17 @@ def picks_from_rankings(rankings, published):
     picks = rank_buy_candidates(rankings, top_n=TOP_N)
     if picks.empty:
         return pd.DataFrame(columns=HISTORY_COLUMNS)
-    return picks.assign(Published=published)[HISTORY_COLUMNS]
+    return picks.assign(Published=published, Method=ranking_column(rankings))[HISTORY_COLUMNS]
 
 
 def load_history(path):
     path = Path(path)
     if not path.exists():
         return pd.DataFrame(columns=HISTORY_COLUMNS)
-    return pd.read_csv(path)
+    history = pd.read_csv(path)
+    if "Method" not in history:
+        history["Method"] = "Buy Score"      # everything published before momentum
+    return history
 
 
 def add_to_history(history, picks):
@@ -122,7 +126,7 @@ def score_history(history, prices, index):
     index = index[["Open", "Close"]].dropna()
     calendar = index.index
     starts = buy_sessions(history, calendar)
-    rows, daily = [], []
+    rows, daily, methods = [], [], []
     skipped = {"locked": 0, "no price": 0}
     for published, group in history.groupby("Published"):
         if published not in starts:
@@ -135,6 +139,7 @@ def score_history(history, prices, index):
                 continue
             mine, bench = held
             daily.append(pd.DataFrame({"pick": mine, "nifty": bench}))
+            methods.append(pick["Method"])
             rows.append({
                 "symbol": pick["Symbol"],
                 "name": pick["Name"],
@@ -147,6 +152,32 @@ def score_history(history, prices, index):
     if not rows:
         return None
 
+    curve, summary = _summarize(rows, daily)
+    by_method = []
+    for method in sorted(set(methods), key=methods.index, reverse=True):   # newest first
+        mine = [i for i, m in enumerate(methods) if m == method]
+        part, result = _summarize([rows[i] for i in mine], [daily[i] for i in mine])
+        by_method.append({"method": method, "first_buy": str(part.index[0].date()),
+                          "last": str(part.index[-1].date()), **result})
+    summary.update({"could_not_buy": skipped["locked"], "no_price": skipped["no price"]})
+    rows.sort(key=lambda r: r["bought"], reverse=True)   # stable: keeps rank order
+    return {
+        "prices_through": str(calendar[-1].date()),
+        "first_buy": str(curve.index[0].date()),
+        "top_n": TOP_N,
+        "hold_sessions": HOLD_SESSIONS,
+        "summary": summary,
+        "methods": by_method,
+        "curve": [
+            [str(d.date()), round(float(p) * 100, 2), round(float(n) * 100, 2)]
+            for d, p, n in curve[["pick", "nifty"]].itertuples()
+        ],
+        "picks": rows[:MAX_LISTED],
+    }
+
+
+def _summarize(rows, daily):
+    """(daily value curve, summary dict) for a set of scored picks."""
     # Money spread evenly over every pick held that day, against the same
     # money in the index at the same times.
     by_day = pd.concat(daily).groupby(level=0).mean()
@@ -170,8 +201,6 @@ def score_history(history, prices, index):
         "avg_return": None, "avg_nifty": None, "beat_nifty": None, "made_money": None,
         "t_stat": round(t_stat, 2),
         "verdict": verdict,
-        "could_not_buy": skipped["locked"],
-        "no_price": skipped["no price"],
     }
     if len(closed):
         summary.update({
@@ -180,19 +209,7 @@ def score_history(history, prices, index):
             "beat_nifty": round(float((closed["return"] > closed["nifty"]).mean()), 4),
             "made_money": round(float((closed["return"] > 0).mean()), 4),
         })
-    rows.sort(key=lambda r: r["bought"], reverse=True)   # stable: keeps rank order
-    return {
-        "prices_through": str(calendar[-1].date()),
-        "first_buy": str(by_day.index[0].date()),
-        "top_n": TOP_N,
-        "hold_sessions": HOLD_SESSIONS,
-        "summary": summary,
-        "curve": [
-            [str(d.date()), round(float(p) * 100, 2), round(float(n) * 100, 2)]
-            for d, p, n in curve[["pick", "nifty"]].itertuples()
-        ],
-        "picks": rows[:MAX_LISTED],
-    }
+    return curve, summary
 
 
 def load_track_record(directory):

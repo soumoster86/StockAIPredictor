@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from model import rank_buy_candidates  # noqa: E402
 from rankings_log import log_rankings_run  # noqa: E402
 from screener import (  # noqa: E402
     RANKINGS_DIR,
@@ -189,16 +190,8 @@ def main():
 def _top_symbols_from_df(df, n: int = 10) -> list[str]:
     if df is None or getattr(df, "empty", True):
         return []
-    work = df
-    if "Screen" in work.columns:
-        buys = work[work["Screen"] == "BUY"]
-        if not buys.empty:
-            work = buys
-    if "Buy Score" in work.columns:
-        work = work.sort_values("Buy Score", ascending=False)
-    if "Symbol" not in work.columns:
-        return []
-    return work["Symbol"].astype(str).head(n).tolist()
+    picks = rank_buy_candidates(df, top_n=n)
+    return [] if picks.empty else picks["Symbol"].astype(str).tolist()
 
 
 def _log_to_supabase(
