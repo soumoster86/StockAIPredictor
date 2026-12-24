@@ -1,16 +1,17 @@
 # =============================
 # alerts.py — Telegram / email alerts for top BUY screens
 # =============================
-"""Optional alerts when names enter the top Buy Score shortlist.
+"""Optional alerts when names enter the screener shortlist.
 
 Config via Streamlit secrets or env:
 
   [alerts]
   enabled = true
-  min_buy_score = 60
-  min_probability = 0.55
   top_n = 10
-  require_edge = true
+  max_risk = 8.0
+  # optional extra filters on top of the shortlist, off by default
+  min_buy_score = 0
+  require_edge = false
   telegram_bot_token = "..."
   telegram_chat_id = "..."
   # optional email
@@ -38,7 +39,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from model import rank_buy_candidates
+from model import rank_buy_candidates, ranking_column
 
 ROOT = Path(__file__).resolve().parent
 ALERTS_DIR = ROOT / "alerts"
@@ -74,10 +75,10 @@ def get_alerts_config() -> dict:
 
     return {
         "enabled": enabled,
-        "min_buy_score": float(_get("min_buy_score", "ALERTS_MIN_BUY_SCORE", 60)),
+        "min_buy_score": float(_get("min_buy_score", "ALERTS_MIN_BUY_SCORE", 0)),
         "min_probability": float(_get("min_probability", "ALERTS_MIN_PROB", 0.55)),
         "top_n": int(_get("top_n", "ALERTS_TOP_N", 10)),
-        "require_edge": str(_get("require_edge", "ALERTS_REQUIRE_EDGE", "true")).lower()
+        "require_edge": str(_get("require_edge", "ALERTS_REQUIRE_EDGE", "false")).lower()
             in ("1", "true", "yes", "on", "True"),
         "max_risk": float(_get("max_risk", "ALERTS_MAX_RISK", 8.0)),
         "telegram_bot_token": str(_get("telegram_bot_token", "TELEGRAM_BOT_TOKEN", "") or ""),
@@ -128,13 +129,13 @@ def _save_state(state: dict) -> None:
 def select_alert_candidates(
     scan_df: pd.DataFrame,
     *,
-    min_buy_score: float = 60,
+    min_buy_score: float = 0,
     min_probability: float = 0.55,
     max_risk: float = 8.0,
-    require_edge: bool = True,
+    require_edge: bool = False,
     top_n: int = 10,
 ) -> pd.DataFrame:
-    """Top BUY shortlist that also clears min Buy Score."""
+    """The screener shortlist, optionally only names above a Buy Score."""
     if scan_df is None or scan_df.empty:
         return pd.DataFrame()
     picks = rank_buy_candidates(
@@ -144,7 +145,7 @@ def select_alert_candidates(
         require_edge=require_edge,
         top_n=top_n,
     )
-    if picks.empty or "Buy Score" not in picks.columns:
+    if picks.empty or not min_buy_score or "Buy Score" not in picks.columns:
         return picks
     return picks[picks["Buy Score"] >= float(min_buy_score)].reset_index(drop=True)
 
@@ -159,7 +160,7 @@ def _format_message(picks: pd.DataFrame, asof: str | None = None) -> str:
     for _, row in picks.iterrows():
         lines.append(
             f"#{int(row.get('Rank', 0))} {row.get('Symbol')}  "
-            f"score={float(row.get('Buy Score', 0)):.0f}  "
+            f"{ranking_column(picks).lower()}={float(row.get(ranking_column(picks), 0)):.0f}  "
             f"p={float(row.get('Probability Up', 0)) * 100:.0f}%  "
             f"risk={row.get('Risk', '—')}"
         )

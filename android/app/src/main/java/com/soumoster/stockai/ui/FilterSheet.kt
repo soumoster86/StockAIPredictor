@@ -31,7 +31,7 @@ private val TurnoverSteps = listOf(0.0, 0.5, 1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterSheet(filters: Filters, matches: Int, onChange: (Filters) -> Unit, onDismiss: () -> Unit) {
+fun FilterSheet(filters: Filters, matches: Int, byMomentum: Boolean, onChange: (Filters) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -52,7 +52,7 @@ fun FilterSheet(filters: Filters, matches: Int, onChange: (Filters) -> Unit, onD
                 TextButton(onClick = { onChange(Filters()) }, enabled = filters != Filters()) { Text("Reset") }
             }
             LabeledSlider(
-                label = "Highest probability",
+                label = if (byMomentum) "Strongest momentum" else "Highest probability",
                 value = "Top ${filters.topPercent}%",
                 position = filters.topPercent.toFloat(),
                 range = 1f..20f,

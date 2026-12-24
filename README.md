@@ -78,27 +78,45 @@ entry. It does not mean short sell.
 
 ### Scanner
 
-The Scanner tab screens the entire watchlist quickly. It scores every stock
-with the pre-trained **10-day** global model and builds the shortlist from the
-**top 5%** of the liquid, scored universe by probability, ranked by Buy Score.
-Review the shortlist about every **10 trading days**.
+The Scanner tab screens the entire watchlist quickly. The shortlist is the
+**top 5%** of liquid stocks by **momentum**, strongest first. Each stock is also
+scored with the pre-trained **10-day** global model; its probability and Buy
+Score are shown for reference. Review the shortlist about every **10 trading
+days**.
 
-Why these settings: an out-of-sample portfolio test (models trained on
-2010–Feb 2020, traded Mar 2020–Oct 2026, 2,081 NSE stocks, real costs) found:
+#### How the shortlist is ranked
 
-| Screener setup | CAGR | Sharpe | Costs/yr |
-|---|---|---|---|
-| Old: 1-day model, weekly, probability > 0.55 | +4.2% (almost always in cash) | −0.64 | 0.4% |
-| 1-day model, weekly, top 5% | −4.9% | −0.47 | 23.8% |
-| **New: 10-day model, every 2 weeks, top 5%** | **+15.1%** | **0.60** | 8.7% |
-| Nifty 500 (price index) | +17.8% | 0.71 | — |
+Momentum (0 to 100) compares a stock's price trend with every stock trading at
+least ₹1 crore a day. It averages the 12-month and 6-month moves, leaves out the
+latest month, and divides by the stock's volatility.
 
-The fixed 0.55 cutoff almost never fired because the label's base rate is
-~40%, not 50%. Even the best setup **trailed the index**, and beat it in only
-three of seven calendar years — treat the shortlist as research leads, not a
-strategy. The "require model edge" filter is off by default: with a ~40% base
-rate, the always-"no" baseline scores ~60% accuracy and the filter rejects
-almost everything.
+It was picked by a walk-forward test on 2,083 NSE stocks. The model was refitted
+every one to two years on earlier data only. Each ranking was followed the same
+way: hold the top 8, review every 10 trading days, keep a stock while it stays in
+the top 16, buy at the next open, pay estimated costs. The ranking was chosen on
+2018 to 2022 and then checked on the years after.
+
+| Ranked on | 2018–2022, per year | 2023–Sep 2026, per year | Costs per year | New names in the top 8 each day |
+|---|---|---|---|---|
+| Buy Score (used until December 2026) | −2.3% | −2.8% | ~10.5% | 4.8 |
+| Model probability | +0.8% | +3.8% | ~10.2% | 4.4 |
+| Model probability, 10-day average | +5.8% | +4.5% | ~7.8% | 1.2 |
+| **Momentum** | **+19.1%** | **+25.4%** | ~4.2% | 1.2 |
+| Nifty 500 (price index) | +10.2% | +10.3% | — | — |
+| Average liquid stock, before costs | +10.6% | +19.8% | — | — |
+
+Read these with care:
+
+- Momentum still **trailed the index in 2018, 2022 and 2025**, and fell more than
+  a third from its high at its worst (33% in this test; 39% as a single top-10
+  portfolio since April 2020, against 19% for the index).
+- Only stocks listed today are tested. Companies that collapsed or were delisted
+  are missing, which flatters every ranking. The average liquid stock is the
+  fairer comparison.
+- Its lead over the index is about as large as luck alone would produce one time
+  in twenty, and several rankings were tried. The live track record is the real
+  test.
+
 
 The scanner output is labelled as a `Screen Call`, not the final trading
 signal. Open the stock for the full model signal before making any decision.
@@ -233,7 +251,7 @@ The Scanner tab is a fast watchlist ranking tool. It uses:
 
 - The pre-trained 10-day global model (a lightweight per-stock tree only when
   no global model is available).
-- A relative shortlist (top 5% of the liquid universe); the `Screen` column
+- A relative shortlist (top 5% of the liquid universe by momentum); the `Screen` column
   keeps the old absolute call at default thresholds for reference.
 - No per-stock threshold tuning.
 - A speed-first workflow designed to scan many symbols.
@@ -641,7 +659,8 @@ The screener shortlist skips names you couldn't realistically trade:
 Position sizing in the Plan tab is also capped at 2% of a typical day's traded
 value, so the suggested order can be filled without moving the price.
 
-Precomputed rankings generated before these columns existed skip the filters
+Precomputed rankings generated before these columns existed skip the filters, and
+those from before momentum are ranked by the older Buy Score rule,
 until `scripts/precompute_rankings.py` is rerun.
 
 ## Custom Stock Universe

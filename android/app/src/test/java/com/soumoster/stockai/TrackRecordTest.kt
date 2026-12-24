@@ -1,5 +1,6 @@
 package com.soumoster.stockai
 
+import com.soumoster.stockai.data.MethodResult
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.RankingsMeta
 import com.soumoster.stockai.data.TrackRecordRepository
@@ -42,6 +43,16 @@ class TrackRecordTest {
         assertEquals(Verdict.TOO_EARLY, record.verdict)
         assertEquals(6, record.curve.size)
         assertEquals("DELHIVERY", record.picks.first().ticker)
+    }
+
+    @Test
+    fun `reads results by ranking method when present`() {
+        assertEquals(emptyList<MethodResult>(), parseTrackRecord(sample).methods)
+        val method = """{"method":"Momentum","first_buy":"2026-12-28","last":"2027-01-08","closed":8,
+            "total_return":0.02,"total_nifty":0.01}"""
+        val record = parseTrackRecord(sample.replaceFirst("\"curve\":", "\"methods\": [$method], \"curve\":"))
+        assertEquals("Momentum" to 8, record.methods.single().let { it.method to it.closed })
+        assertEquals(LocalDate.of(2027, 1, 8), record.methods.single().last)
     }
 
     @Test

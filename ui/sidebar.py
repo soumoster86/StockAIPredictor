@@ -152,7 +152,7 @@ def render_sidebar():
             if sp["attempted"] == 0 and sp.get("source") != "precomputed":
                 st.caption("Open **Screener** for full controls.")
             else:
-                from model import rank_buy_candidates
+                from model import rank_buy_candidates, ranking_column
                 side_df = get_scan_results()
                 if side_df.empty:
                     st.caption("No scores yet — try another batch.")
@@ -165,11 +165,12 @@ def render_sidebar():
                     if picks.empty:
                         st.caption("No candidates in the scored set yet.")
                     else:
+                        by = ranking_column(picks)
                         for _, row in picks.iterrows():
                             label = (
                                 f"#{int(row['Rank'])} {row['Symbol']}  "
                                 f"{float(row['Probability Up']) * 100:.0f}%  "
-                                f"· score {float(row['Buy Score']):.0f}"
+                                f"· {by.lower()} {float(row[by]):.0f}"
                             )
                             st.button(
                                 label,

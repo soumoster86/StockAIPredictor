@@ -28,6 +28,16 @@ data class PastPick(
     val ticker: String get() = symbol.substringBeforeLast('.')
 }
 
+/** The same result for only the picks one ranking method made. */
+data class MethodResult(
+    val method: String,
+    val firstBuy: LocalDate,
+    val last: LocalDate,
+    val closed: Int,
+    val totalReturn: Double,
+    val totalNifty: Double,
+)
+
 /** rankings/track_record.json: how past top picks did. Written by track_record.py. */
 data class TrackRecord(
     val updatedAt: Instant,
@@ -45,6 +55,8 @@ data class TrackRecord(
     val averageReturn: Double?,
     val averageNifty: Double?,
     val beatNifty: Double?,
+    /** Newest method first. Empty in files made before the ranking changed. */
+    val methods: List<MethodResult>,
     val curve: List<CurvePoint>,
     /** Newest first. The oldest may be left out, so this can be shorter than closed + open. */
     val picks: List<PastPick>,
@@ -69,6 +81,19 @@ fun parseTrackRecord(json: String): TrackRecord {
         averageReturn = average("avg_return"),
         averageNifty = average("avg_nifty"),
         beatNifty = average("beat_nifty"),
+        methods = root.optJSONArray("methods")?.let { methods ->
+            List(methods.length()) {
+                val m = methods.getJSONObject(it)
+                MethodResult(
+                    method = m.getString("method"),
+                    firstBuy = LocalDate.parse(m.getString("first_buy")),
+                    last = LocalDate.parse(m.getString("last")),
+                    closed = m.getInt("closed"),
+                    totalReturn = m.getDouble("total_return"),
+                    totalNifty = m.getDouble("total_nifty"),
+                )
+            }
+        }.orEmpty(),
         curve = root.getJSONArray("curve").let { points ->
             require(points.length() > 0) { "empty curve" }
             List(points.length()) {

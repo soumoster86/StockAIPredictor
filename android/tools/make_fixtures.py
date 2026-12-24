@@ -2,10 +2,12 @@
 
 Run from the repo root after changing rank_buy_candidates in model.py:
 
-    python android/tools/make_fixtures.py
+    python android/tools/make_fixtures.py [rankings.csv]
 
 Writes a sample of the current rankings, plus the shortlist Python produces for
-several filter settings, to android/app/src/test/resources/.
+several filter settings, to android/app/src/test/resources/. The files named
+*_before_momentum are a fixed sample in the older format, which the app must
+still rank by the older rule; only their expected shortlists are rewritten.
 """
 import json
 import sys
@@ -32,12 +34,18 @@ CASES = [
 
 
 def main():
-    df = pd.read_csv(ROOT / "rankings" / "rankings_latest.csv").iloc[::4]
+    source = sys.argv[1] if len(sys.argv) > 1 else ROOT / "rankings" / "rankings_latest.csv"
+    df = pd.read_csv(source).iloc[::4]
+    if "Momentum" not in df.columns:
+        sys.exit(f"{source} has no Momentum column; use rankings from the current screener.")
     OUT.mkdir(parents=True, exist_ok=True)
-    csv_path = OUT / "rankings_sample.csv"
-    df.to_csv(csv_path, index=False, lineterminator="\n")
-    df = pd.read_csv(csv_path)
+    df.to_csv(OUT / "rankings_sample.csv", index=False, lineterminator="\n")
+    write_expected("rankings_sample.csv", "expected_shortlists.json")
+    write_expected("rankings_before_momentum.csv", "expected_before_momentum.json")
 
+
+def write_expected(rankings, expected):
+    df = pd.read_csv(OUT / rankings)
     cases = []
     for pct, risk, turnover, tight, edge in CASES:
         picks = rank_buy_candidates(
@@ -51,7 +59,7 @@ def main():
             "symbols": [] if picks.empty else picks["Symbol"].tolist(),
         })
         print(cases[-1]["topPercent"], len(cases[-1]["symbols"]))
-    (OUT / "expected_shortlists.json").write_text(
+    (OUT / expected).write_text(
         json.dumps(cases, indent=1) + "\n", encoding="utf-8", newline="\n",
     )
 

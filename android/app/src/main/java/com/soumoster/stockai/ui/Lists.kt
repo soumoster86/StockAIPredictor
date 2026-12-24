@@ -59,11 +59,14 @@ import com.soumoster.stockai.data.isStale
 import java.time.Instant
 
 enum class Sort(val label: String, val order: Comparator<Stock>) {
+    MOMENTUM("Momentum", compareByDescending { it.momentum ?: -1.0 }),
     PROBABILITY("Probability", compareByDescending { it.probability ?: -1.0 }),
     BUY_SCORE("Buy Score", compareByDescending { it.buyScore ?: -1.0 }),
     DAY("Day change", compareByDescending { it.dayChange ?: Double.NEGATIVE_INFINITY }),
     NAME("Name", compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
 }
+
+fun defaultSort(rankings: Rankings) = if (rankings.rankedByMomentum) Sort.MOMENTUM else Sort.PROBABILITY
 
 /** Digits that line up in columns. */
 val TextStyle.tabular: TextStyle get() = copy(fontFeatureSettings = "tnum")
@@ -97,22 +100,26 @@ fun TopPicks(
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         item {
             Text(
-                "${shown.size} of ${screen.shortlist.size} shortlisted, best Buy Score first. " +
-                    "The model looks ${shown.first().horizonDays} trading days ahead, " +
-                    "so reviewing every two weeks is enough.",
+                "${shown.size} of ${screen.shortlist.size} shortlisted, " +
+                    (if (screen.byMomentum) "strongest price trend first. " else "best Buy Score first. ") +
+                    "Reviewing every two weeks is enough.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        if (trackRecord != null) item { TrackRecordCard(trackRecord, onOpenTrackRecord) }
+        if (trackRecord != null) item { TrackRecordCard(trackRecord, screen.byMomentum, onOpenTrackRecord) }
         itemsIndexed(shown, key = { _, s -> s.symbol }) { i, stock ->
             StockRow(stock, rank = i + 1, onClick = { onOpen(stock.symbol) })
         }
         item {
             Text(
-                "Research leads, not advice. In the 2020–26 backtest this kind of shortlist " +
-                    "trailed the Nifty 500.",
+                "Research leads, not advice. " + if (screen.byMomentum) {
+                    "In tests on 2018 to 2026 this ranking beat the Nifty 500, but it trailed in three of " +
+                        "those years and once fell by more than a third."
+                } else {
+                    "In the 2020–26 backtest this kind of shortlist trailed the Nifty 500."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
@@ -170,7 +177,7 @@ fun AllStocks(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Sort.entries.forEach {
+            Sort.entries.filter { it != Sort.MOMENTUM || rankings.rankedByMomentum }.forEach {
                 FilterChip(selected = sort == it, onClick = { onSort(it) }, label = { Text(it.label) })
             }
         }
@@ -205,7 +212,7 @@ fun Watchlist(
         )
         return
     }
-    val scored = watchlist.mapNotNull(rankings::find).sortedWith(Sort.PROBABILITY.order)
+    val scored = watchlist.mapNotNull(rankings::find).sortedWith(defaultSort(rankings).order)
     val missing = watchlist.filter { rankings.find(it) == null }.sorted()
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         items(scored, key = { it.symbol }) { stock ->
@@ -262,8 +269,8 @@ private fun StockRow(stock: Stock, rank: Int?, onClick: () -> Unit) {
                 // Wraps between figures, never inside one, at large font sizes.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(
+                        stock.momentum?.let { "Momentum ${decimal(it, 0)}" } ?: "Score ${decimal(stock.buyScore, 0)}",
                         "Chance ${percent(stock.probability)}",
-                        "Score ${decimal(stock.buyScore, 0)}",
                         "Risk ${decimal(stock.risk)}",
                     ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium.tabular) }
                 }

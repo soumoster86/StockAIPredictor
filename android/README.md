@@ -9,7 +9,7 @@ server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` an
   default top 8, whatever filters you set.
 - **All stocks:** search and sort every scored stock.
 - **Watchlist:** starred stocks, saved on the phone.
-- **Stock details:** probability, Buy Score, risk, support, resistance, liquidity, and why a
+- **Stock details:** momentum, probability, Buy Score, risk, support, resistance, liquidity, and why a
   stock is or isn't shortlisted.
 - **Notifications:** optional, off until you tap the bell. One for new top picks, one for
   starred stocks that join or leave the shortlist or move 5% or more in a day.
@@ -46,7 +46,7 @@ Play, create your own signing key and change `signingConfig` in `app/build.gradl
 - **The shortlist logic exists twice:** `rank_buy_candidates` in `model.py` and
   `data/Screener.kt`. After changing the Python version, run
   `python android/tools/make_fixtures.py` from the repo root, then the tests; they fail if the
-  two disagree.
+  two disagree. Rankings files without a Momentum column still use the older Buy Score rule.
 - **Notifications come from the phone, not a server.** About every three hours Android lets the
   app check for new rankings and compare them with its saved copy. Some phones stop background
   work to save battery; if notifications don't arrive, set the app's battery use to

@@ -38,8 +38,8 @@ from track_record import (  # noqa: E402
     score_history,
 )
 
-# First rankings from the current 10-day model and top-5% shortlist. Earlier
-# files came from a different model, so they say nothing about this one.
+# First rankings from the current 10-day model and top-5% shortlist. Rankings
+# without a Momentum column are replayed with the Buy Score rule they used.
 LIVE_SINCE = "2026-10-04"
 
 

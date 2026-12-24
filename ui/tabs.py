@@ -34,6 +34,7 @@ from model import (
     position_size,
     random_signal_benchmark,
     rank_buy_candidates,
+    ranking_column,
     rating_from_prob,
 )
 from rankings_log import (
@@ -392,8 +393,9 @@ def _render_alerts_panel(scan_df, asof=None):
     cfg = get_alerts_config()
 
     st.caption(
-        f"**{status['label']}** · min Buy Score **{cfg['min_buy_score']:.0f}** · "
-        f"top **{cfg['top_n']}** · min P(up) **{cfg['min_probability']:.0%}**. "
+        f"**{status['label']}** · top **{cfg['top_n']}** of the shortlist"
+        + (f" · min Buy Score **{cfg['min_buy_score']:.0f}**" if cfg["min_buy_score"] else "")
+        + ". "
         "Configure via Streamlit secrets `[alerts]` (see DEPLOYMENT.md). "
         "Same snapshot is not re-alerted."
     )
@@ -408,8 +410,8 @@ def _render_alerts_panel(scan_df, asof=None):
     )
     if preview.empty:
         st.info(
-            "No alert candidates with current thresholds. Lower min Buy Score "
-            "in secrets, or wait for stronger BUY screens."
+            "No shortlisted stock passes the alert filters. Loosen max_risk, "
+            "min_buy_score or require_edge in secrets."
         )
     else:
         st.markdown(
@@ -523,26 +525,17 @@ def _sort_scan_df(df: pd.DataFrame, sort_by: str, ascending: bool) -> pd.DataFra
     """Sort scored results by a user-chosen column."""
     if df is None or df.empty:
         return df
-    col_map = {
-        "Buy Score": "Buy Score",
-        "Probability Up": "Probability Up",
-        "Risk": "Risk",
-        "Reward Risk": "Reward Risk",
-        "Day": "Day",
-        "Name": "Name",
-        "Symbol": "Symbol",
-        "Price": "Price",
-        "Sector": "Sector",
-    }
-    col = col_map.get(sort_by, "Buy Score")
-    if col not in df.columns:
+    if sort_by not in df.columns:
         return df
-    out = df.sort_values(col, ascending=ascending, na_position="last")
+    out = df.sort_values(sort_by, ascending=ascending, na_position="last")
     return out.reset_index(drop=True)
 
 
-def _render_sticky_filters(display_name: str, *, key_prefix: str = "scr") -> dict:
-    """Always-visible sticky filter bar (session-persistent keys)."""
+def _render_sticky_filters(display_name: str, ranked_on: str, *, key_prefix: str = "scr") -> dict:
+    """Always-visible sticky filter bar (session-persistent keys).
+
+    `ranked_on`: "Momentum", or "Buy Score" for rankings saved before it."""
+    entry_on = "momentum" if ranked_on == "Momentum" else "probability"
     my_sector = classify_sector(display_name)
     st.markdown(
         '<div class="scr-sticky-filters">'
@@ -556,7 +549,7 @@ def _render_sticky_filters(display_name: str, *, key_prefix: str = "scr") -> dic
     r1c1, r1c2, r1c3, r1c4 = st.columns(4)
     if entry_rule.startswith("Top"):
         top_pct = r1c1.slider(
-            "Top % by probability", 1, 20, int(round(SCREEN_TOP_PCT * 100)), 1,
+            f"Top % by {entry_on}", 1, 20, int(round(SCREEN_TOP_PCT * 100)), 1,
             help=HELP["entry_rule"], key=f"{key_prefix}_top_pct",
         ) / 100.0
         min_prob = 0.0
@@ -596,10 +589,10 @@ def _render_sticky_filters(display_name: str, *, key_prefix: str = "scr") -> dic
     )
     sort_by = r2c2.selectbox(
         "Sort by",
-        [
-            "Buy Score", "Probability Up", "Risk", "Reward Risk",
+        list(dict.fromkeys([
+            ranked_on, "Buy Score", "Probability Up", "Risk", "Reward Risk",
             "Day", "Price", "Name", "Symbol", "Sector",
-        ],
+        ])),
         index=0,
         key=f"{key_prefix}_sort_by",
     )
@@ -657,7 +650,8 @@ def _render_buy_pick_card(rank, row, key_prefix, on_jump):
     name = row["Name"]
     sym = row["Symbol"]
     prob = float(row["Probability Up"]) * 100
-    score = float(row.get("Buy Score", 0))
+    score_label = "Momentum" if pd.notna(row.get("Momentum")) else "Score"
+    score = float(row.get("Momentum" if score_label == "Momentum" else "Buy Score", 0))
     risk = row.get("Risk")
     rr = row.get("Reward Risk")
     day = row.get("Day")
@@ -677,6 +671,7 @@ def _render_buy_pick_card(rank, row, key_prefix, on_jump):
             name=str(name),
             prob_pct=prob,
             score=score,
+            score_label=score_label,
             price_s=price_s,
             day_s=day_s,
             risk_s=risk_s,
@@ -699,7 +694,6 @@ def _scanner_summary_metrics(scan_df, prog):
     """Compact KPI strip for scored results."""
     n_buy = int((scan_df["Screen"] == "BUY").sum()) if "Screen" in scan_df else 0
     n_sell = int((scan_df["Screen"] == "SELL").sum()) if "Screen" in scan_df else 0
-    top_score = float(scan_df["Buy Score"].max()) if "Buy Score" in scan_df else 0.0
 
     sc1, sc2, sc3, sc4, sc5 = st.columns(5)
     # Always show dynamic Source (Nightly / Manual load / Live scan / …)
@@ -723,7 +717,9 @@ def _scanner_summary_metrics(scan_df, prog):
     else:
         sc3.metric("BUY", f"{n_buy:,}", help="Screen calls = BUY")
         sc4.metric("SELL", f"{n_sell:,}", help="Screen calls = SELL")
-        sc5.metric("Top score", f"{top_score:.0f}", help="Highest Buy Score in results")
+        liquid = pd.to_numeric(scan_df.get("Traded Value", pd.Series(dtype=float)), errors="coerce")
+        sc5.metric("Liquid", f"{int((liquid >= 1).sum()):,}",
+                   help="Stocks trading at least ₹1 crore a day.")
 
 
 def _scanner_status_line(prog, scan_df):
@@ -949,16 +945,21 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
     )
     record = get_track_record()
     if record:
-        s = record["summary"]
+        # The newest method's own result: picks chosen another way say little about these.
+        m = (record.get("methods")
+             or [{"method": "Buy Score", "first_buy": record["first_buy"], **record["summary"]}])[0]
         st.info(
-            f"**Track record:** since {_day(record['first_buy'])}, following these picks "
-            f"returned **{s['total_return']:+.1%}** after costs. The Nifty 500 returned "
-            f"**{s['total_nifty']:+.1%}**."
+            f"**Track record:** since {_day(m['first_buy'])}, following the top picks ranked by "
+            f"**{m['method']}** returned **{m['total_return']:+.1%}** after costs. The Nifty 500 "
+            f"returned **{m['total_nifty']:+.1%}**."
+            + ("" if m["method"] == ranking_column(scan_df) else
+               " Picks are now ranked by momentum, which has no live results yet.")
         )
         st.button("See the track record", key="open_track_record",
                   on_click=_request_scanner_panel, args=("Track record",))
 
-    filters = _render_sticky_filters(display_name, key_prefix="scr")
+    ranked_on = ranking_column(scan_df)
+    filters = _render_sticky_filters(display_name, ranked_on, key_prefix="scr")
     scan_df = enrich_with_sector(scan_df)
     pool = _apply_sector_filter(
         scan_df, filters["only_sector"], filters["my_sector"],
@@ -975,28 +976,24 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
                 f"**{signal}** — prefer the full Signal for the selected stock."
             )
 
-    # rank_buy_candidates sorts by Buy Score; we re-sort after if user picked another col
     picks = rank_buy_candidates(
         pool,
         min_prob=filters["min_prob"],
         max_risk=filters["max_risk"],
         require_edge=filters["require_edge"],
-        top_n=None if filters["sort_by"] != "Buy Score" else filters["top_n"],
+        top_n=None,
         min_turnover_cr=filters["min_turnover"],
         exclude_tight_band=filters["skip_tight"],
         exclude_symbols=filters["exclude"],
         top_pct=filters["top_pct"],
     )
     if not picks.empty:
-        # If sorting by non-score, re-rank from full filtered BUY pool
-        if filters["sort_by"] != "Buy Score" or filters["sort_asc"]:
+        # The chosen sort decides which names make the cut, not just their order.
+        natural = ranked_on if filters["top_pct"] is not None else "Buy Score"
+        if filters["sort_by"] != natural or filters["sort_asc"]:
             picks = _sort_scan_df(picks, filters["sort_by"], filters["sort_asc"])
-            picks = picks.head(int(filters["top_n"])).reset_index(drop=True)
-            if "Rank" in picks.columns:
-                picks = picks.drop(columns=["Rank"])
-            picks.insert(0, "Rank", range(1, len(picks) + 1))
-        elif filters["sort_by"] == "Buy Score" and not filters["sort_asc"]:
-            picks = picks.head(int(filters["top_n"])).reset_index(drop=True)
+            picks["Rank"] = range(1, len(picks) + 1)
+        picks = picks.head(int(filters["top_n"])).reset_index(drop=True)
 
     if picks.empty:
         msg = "No names pass these filters."
@@ -1035,7 +1032,7 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
         with st.expander("Shortlist table", expanded=False):
             pick_view = picks[[
                 c for c in [
-                    "Rank", "Symbol", "Name", "Sector", "Buy Score", "Probability Up",
+                    "Rank", "Symbol", "Name", "Sector", "Momentum", "Buy Score", "Probability Up",
                     "Screen", "Risk", "Reward Risk", "To Support", "Traded Value",
                     "Test Acc", "Baseline", "Day", "Price",
                 ] if c in picks.columns
@@ -1046,6 +1043,9 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
             st.dataframe(
                 _pv, use_container_width=True, hide_index=True,
                 column_config={
+                    "Momentum": st.column_config.ProgressColumn(
+                        format="%.0f", min_value=0, max_value=100, help=HELP["momentum"],
+                    ),
                     "Buy Score": st.column_config.ProgressColumn(
                         "Buy Score", format="%.0f", min_value=0, max_value=100,
                         help=HELP.get("buy_score", "Composite long-candidate score."),
@@ -1065,9 +1065,36 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
                 },
             )
 
-    with st.expander("How Buy Score works", expanded=False):
+    with st.expander("How the shortlist is ranked", expanded=False):
+        if ranked_on == "Momentum":
+            st.markdown(
+                f"""
+                **Momentum (0 to 100)** compares each stock's price trend with every stock
+                trading at least ₹1 crore a day. It averages the 12-month and 6-month moves,
+                leaves out the latest month, and divides by how much the stock swings, so a
+                steady climb beats a few wild days.
+
+                The shortlist is the **top {SCREEN_TOP_PCT:.0%}** of liquid stocks, strongest
+                trend first. In tests on 2018 to 2026 it did best of the rankings tried
+                and beat the Nifty 500, while the model's own rankings fell behind it. It still
+                trailed the index in 2018, 2022 and 2025, and fell more than a third from its
+                high at its worst.
+
+                Review it about every **{SCREEN_REVIEW_DAYS} trading days**. The table below
+                explains **Buy Score**, which ranked the shortlist before and is now shown
+                for reference.
+                """
+            )
+        else:
+            st.markdown(
+                f"""
+                These rankings were saved before momentum was added. The shortlist is the
+                **top {SCREEN_TOP_PCT:.0%}** of liquid stocks by probability, best Buy Score
+                first. The next nightly run switches to momentum.
+                """
+            )
         st.markdown(
-            f"""
+            """
             | Factor | Weight (approx.) | What it rewards |
             |--------|------------------|-----------------|
             | **Probability Up** | ~50% | Higher chance of a meaningful up move over 10 trading days |
@@ -1076,11 +1103,6 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
             | **Reward : risk** | ~12% | ATR/structure trade plan with better R:R |
             | **Near support** | ~6% | Price sitting closer to a recent swing floor |
 
-            The shortlist takes names in the **top {SCREEN_TOP_PCT:.0%}** of the
-            liquid, scored universe by probability, then ranks them by Buy Score.
-            Review it about every **{SCREEN_REVIEW_DAYS} trading days** — faster
-            turnover costs more than the signal earns. Switch the entry rule to
-            *Absolute probability* for the old cutoff.
             **Screen ≠ full Signal** — open the stock for tuned thresholds.
             Sector tags are name heuristics for filtering, not official industries.
             """
@@ -1097,7 +1119,8 @@ def _render_scanner_full_table(scan_df, prog, display_name):
         "or use Sort below. Screen only — not investment advice."
     )
 
-    filters = _render_sticky_filters(display_name, key_prefix="scr")
+    ranked_on = ranking_column(scan_df)
+    filters = _render_sticky_filters(display_name, ranked_on, key_prefix="scr")
     scan_df = enrich_with_sector(scan_df)
     pool = _apply_sector_filter(
         scan_df, filters["only_sector"], filters["my_sector"],
@@ -1122,7 +1145,7 @@ def _render_scanner_full_table(scan_df, prog, display_name):
     else:
         display_cols = [
             c for c in [
-                "Symbol", "Name", "Sector", "Buy Score", "Screen", "Probability Up",
+                "Symbol", "Name", "Sector", "Momentum", "Buy Score", "Screen", "Probability Up",
                 "Rating", "Risk", "Reward Risk", "To Support", "To Resistance",
                 "Traded Value", "Price Band", "Test Acc", "Baseline", "Day", "Price",
                 "Model",
@@ -1134,6 +1157,9 @@ def _render_scanner_full_table(scan_df, prog, display_name):
         st.dataframe(
             _scan_styled, use_container_width=True, hide_index=True, height=480,
             column_config={
+                "Momentum": st.column_config.ProgressColumn(
+                    format="%.0f", min_value=0, max_value=100, help=HELP["momentum"],
+                ),
                 "Buy Score": st.column_config.ProgressColumn(
                     format="%.0f", min_value=0, max_value=100,
                     help=HELP.get("buy_score", "Composite long-candidate score."),
@@ -1406,6 +1432,11 @@ _VERDICTS = {
               "usually explain. Use them as names to research, not as a strategy.",
     "too_early": "**Too early to call.** A gap this size could still be luck.",
 }
+_SHORT_VERDICTS = {
+    "ahead": "Ahead by more than luck would usually explain.",
+    "behind": "Behind by more than bad luck would usually explain.",
+    "too_early": "Too early to call.",
+}
 
 
 def _render_track_record():
@@ -1435,6 +1466,14 @@ def _render_track_record():
         c4.metric("Beat the Nifty 500", f"{s['beat_nifty']:.0%} of picks",
                   help=f"{s['made_money']:.0%} of picks made money.")
     st.markdown(_VERDICTS[s["verdict"]])
+    if len(record.get("methods", [])) > 1:
+        st.markdown("**By ranking method**")
+        for m in record["methods"]:
+            st.markdown(
+                f"- **{m['method']}**, {_day(m['first_buy'])} to {_day(m['last'])}: "
+                f"{m['total_return']:+.1%} against {m['total_nifty']:+.1%} for the Nifty 500, "
+                f"{m['closed']} finished picks. {_SHORT_VERDICTS[m['verdict']]}"
+            )
 
     curve = pd.DataFrame(record["curve"], columns=["date", "Top picks", "Nifty 500"])
     fig = go.Figure()
@@ -1497,12 +1536,16 @@ def _render_portfolio_backtest():
         s, p = meta["stats"], meta["params"]
         benches = meta.get("benchmarks", {})
         st.caption(
-            f"{HELP['portfolio_backtest']} Model fitted on data up to "
-            f"**{p['cut_date']}** only; tested **{s['start']} → {s['end']}**. "
-            f"Every {p['rebalance_days']} trading days: top {p['top_n']} by Buy Score "
-            + (f"from the top {1 - p['min_quantile']:.0%} of the liquid universe "
-               if p.get('min_quantile') else f"with probability > {p['min_prob']:.2f} ")
-            + f"({p.get('horizon', 1)}-day model), equal weight, next-open fills, NSE costs, "
+            f"{HELP['portfolio_backtest']} "
+            + ("" if p.get("rank_by") == "momentum"
+               else f"Model fitted on data up to **{p['cut_date']}** only; ")
+            + f"Tested **{s['start']} → {s['end']}**. "
+            f"Every {p['rebalance_days']} trading days: top {p['top_n']} by "
+            f"{'momentum' if p.get('rank_by') == 'momentum' else 'Buy Score'} "
+            + (f"from the top {1 - p['min_quantile']:.0%} of the liquid universe"
+               if p.get('min_quantile') else f"with probability > {p['min_prob']:.2f}")
+            + ("" if p.get("rank_by") == "momentum" else f" ({p.get('horizon', 1)}-day model)")
+            + ", equal weight, next-open fills, NSE costs, "
             f"traded value ≥ ₹{p['min_turnover_cr']:g} Cr/day, cash at "
             f"{p['risk_free_rate']:.0%}/yr."
         )

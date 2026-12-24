@@ -86,13 +86,23 @@ fun StockDetail(
                 color = muted,
             )
 
+            if (stock.momentum != null) {
+                Section("Price trend")
+                Fact(
+                    "Momentum",
+                    "${decimal(stock.momentum, 0)} of 100",
+                    "How its 12 and 6 month trend ranks among stocks trading at least ₹1 crore a day, " +
+                        "allowing for how much it swings. The latest month is left out.",
+                )
+            }
+
             Section("Model outlook")
             Fact(
                 "Chance of a meaningful rise",
                 percent(stock.probability),
                 outlookNote(stock, rankings),
             )
-            Fact("Buy Score", "${decimal(stock.buyScore, 0)} of 100", "A ranking aid: half probability, the rest accuracy, risk and price levels.")
+            Fact("Buy Score", "${decimal(stock.buyScore, 0)} of 100", "Half probability, the rest accuracy, risk and price levels.")
             Fact(
                 "Past accuracy",
                 percent(stock.accuracy),
@@ -149,6 +159,7 @@ private fun shortlistNote(exclusions: Set<Exclusion>, stock: Stock, filters: Fil
     if (exclusions.isEmpty()) return "Passes all your filters."
     return "Not shortlisted: " + exclusions.joinToString("; ") {
         when (it) {
+            Exclusion.MOMENTUM -> "its momentum is outside the top ${filters.topPercent}%"
             Exclusion.PROBABILITY -> "its probability is outside the top ${filters.topPercent}%"
             Exclusion.RISK -> "its risk is above ${decimal(filters.maxRisk)}"
             Exclusion.TURNOVER -> "it trades under ${crore(filters.minTurnoverCr)} a day"

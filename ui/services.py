@@ -13,6 +13,7 @@ from model import (
     multi_horizon_forecast,
     multi_horizon_global,
     predict_with_global,
+    sort_rankings,
     train_model,
     walk_forward,
 )
@@ -320,11 +321,7 @@ def run_scan_batch(stock_items, offset=0, batch_size=SCAN_BATCH):
     rows, failures = score_batch(
         batch, index_close=index_close, global_bundle=bundle, price_map=price_map,
     )
-    df = pd.DataFrame(rows)
-    if not df.empty:
-        df = df.sort_values(
-            ["Buy Score", "Probability Up"], ascending=False,
-        ).reset_index(drop=True)
+    df = sort_rankings(pd.DataFrame(rows))
     return df, failures, next_offset, total, complete
 
 

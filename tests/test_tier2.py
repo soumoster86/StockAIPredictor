@@ -1,25 +1,11 @@
 """Risk-free rate, plan-based backtest, and the screener portfolio backtest."""
 import numpy as np
 import pandas as pd
+from conftest import synthetic
 
-from data import add_features
 from execution import RISK_FREE_RATE, daily_rate, equity_stats, simulate_bracket
 from model import _trade_daily_returns, performance_stats, plan_backtest
 from portfolio import select_portfolio, series_stats, simulate_portfolio, trailing_accuracy
-
-
-def synthetic(n=420, seed=0, drift=0.0005, volume=2e6, start="2024-01-01"):
-    """Featured OHLCV frame from a calm random walk."""
-    rng = np.random.default_rng(seed)
-    close = 100 * np.cumprod(1 + drift + rng.normal(0, 0.01, n))
-    open_ = close * (1 + rng.normal(0, 0.002, n))
-    high = np.maximum(open_, close) * 1.006
-    low = np.minimum(open_, close) * 0.994
-    idx = pd.bdate_range(start, periods=n)
-    raw = pd.DataFrame({"Open": open_, "High": high, "Low": low, "Close": close,
-                        "Volume": volume}, index=idx)
-    return add_features(raw)
-
 
 # ---------------------------------------------------------------------------
 # Risk-free rate

@@ -14,6 +14,7 @@ import com.soumoster.stockai.data.WatchlistChange
 import com.soumoster.stockai.ui.Gain
 import com.soumoster.stockai.ui.Tab
 import com.soumoster.stockai.ui.money
+import com.soumoster.stockai.ui.decimal
 import com.soumoster.stockai.ui.percent
 import kotlin.math.abs
 
@@ -31,7 +32,8 @@ fun notifyNewPicks(context: Context, picks: List<Stock>) {
         context, Channel.PICKS,
         title = if (picks.size == 1) "New top pick: ${picks[0].ticker}" else "${picks.size} new top picks",
         summary = picks.joinToString { it.ticker },
-        lines = picks.map { "${it.ticker}: ${it.money(it.price)}, ${percent(it.probability)} chance" },
+        lines = picks.map { "${it.ticker}: ${it.money(it.price)}, " +
+            (it.momentum?.let { m -> "momentum ${decimal(m, 0)}" } ?: "${percent(it.probability)} chance") },
     )
 }
 

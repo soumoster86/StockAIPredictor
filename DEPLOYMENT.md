@@ -81,8 +81,10 @@ Workflow: `.github/workflows/nightly-rankings.yml`
   `rankings/track_record.json`. If this step fails, the rankings are still published and
   the job is marked failed. **Don't delete `picks_history.csv`**; if it is lost,
   `python scripts/update_track_record.py --backfill` rebuilds it from git history.
-  After changing the model or the shortlist rules, results before and after aren't
-  comparable: move `LIVE_SINCE` in that script and backfill to start again.
+  Each pick is saved with the ranking method that chose it (Buy Score until December
+  2026, momentum after), and the track record shows each method's result separately as
+  well as the total. If you change the shortlist rules again, give the new method its own
+  name in `ranking_column` in `model.py`.
 - Uses `requirements-rankings.txt` (lighter than full UI deps), with every version
   fixed by `constraints-rankings.txt` so a new release can't break the job overnight.
   If Yahoo changes something, you may need to raise the `yfinance` version there.
@@ -159,11 +161,11 @@ not committed).
 ```toml
 [alerts]
 enabled = true
-min_buy_score = 60
-min_probability = 0.55
 top_n = 10
-require_edge = true
 max_risk = 8.0
+# extra filters on top of the shortlist; leave them out to follow the shortlist
+# min_buy_score = 60
+# require_edge = true
 telegram_bot_token = "123456:ABC..."
 telegram_chat_id = "987654321"
 # optional email

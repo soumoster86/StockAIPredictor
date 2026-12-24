@@ -52,3 +52,21 @@ except ImportError:
 import pathlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+
+def synthetic(n=420, seed=0, drift=0.0005, volume=2e6, start="2024-01-01"):
+    """Featured OHLCV frame from a calm random walk."""
+    import numpy as np
+    import pandas as pd
+
+    from data import add_features
+
+    rng = np.random.default_rng(seed)
+    close = 100 * np.cumprod(1 + drift + rng.normal(0, 0.01, n))
+    open_ = close * (1 + rng.normal(0, 0.002, n))
+    high = np.maximum(open_, close) * 1.006
+    low = np.minimum(open_, close) * 0.994
+    idx = pd.bdate_range(start, periods=n)
+    raw = pd.DataFrame({"Open": open_, "High": high, "Low": low, "Close": close,
+                        "Volume": volume}, index=idx)
+    return add_features(raw)

@@ -1,0 +1,106 @@
+[
+ {
+  "topPercent": 5,
+  "maxRisk": 8.0,
+  "minTurnoverCr": 1.0,
+  "skipTightBand": true,
+  "requireEdge": false,
+  "symbols": [
+   "RAMCOCEM.NS",
+   "JPPOWER.NS",
+   "SDBL.NS",
+   "STEELXIND.NS",
+   "CREDITACC.NS",
+   "KPEL.NS"
+  ]
+ },
+ {
+  "topPercent": 5,
+  "maxRisk": 8.0,
+  "minTurnoverCr": 1.0,
+  "skipTightBand": false,
+  "requireEdge": false,
+  "symbols": [
+   "RAMCOCEM.NS",
+   "JPPOWER.NS",
+   "SDBL.NS",
+   "STEELXIND.NS",
+   "CREDITACC.NS",
+   "KPEL.NS"
+  ]
+ },
+ {
+  "topPercent": 5,
+  "maxRisk": 8.0,
+  "minTurnoverCr": 1.0,
+  "skipTightBand": true,
+  "requireEdge": true,
+  "symbols": [
+   "JPPOWER.NS"
+  ]
+ },
+ {
+  "topPercent": 1,
+  "maxRisk": 10.0,
+  "minTurnoverCr": 0.0,
+  "skipTightBand": false,
+  "requireEdge": false,
+  "symbols": [
+   "WALCHANNAG.NS",
+   "MCLEODRUSS.NS",
+   "TCIEXP.NS",
+   "WAAREEENER.NS",
+   "REPL.NS",
+   "LATTEYS.NS"
+  ]
+ },
+ {
+  "topPercent": 20,
+  "maxRisk": 6.5,
+  "minTurnoverCr": 10.0,
+  "skipTightBand": true,
+  "requireEdge": false,
+  "symbols": [
+   "ANURAS.NS",
+   "TATACONSUM.NS",
+   "COLPAL.NS",
+   "FINEORG.NS",
+   "FLUOROCHEM.NS",
+   "LT.NS",
+   "RAMCOCEM.NS",
+   "ADANIENSOL.NS",
+   "NORTHARC.NS",
+   "VTL.NS",
+   "CLEAN.NS",
+   "ANANDRATHI.NS",
+   "PAISALO.NS",
+   "KOTAKBANK.NS",
+   "ACUTAAS.NS",
+   "SANSERA.NS",
+   "ETERNAL.NS",
+   "LAURUSLABS.NS"
+  ]
+ },
+ {
+  "topPercent": 13,
+  "maxRisk": 9.0,
+  "minTurnoverCr": 50.0,
+  "skipTightBand": true,
+  "requireEdge": true,
+  "symbols": [
+   "ANURAS.NS",
+   "FLUOROCHEM.NS",
+   "LT.NS",
+   "ADANIENSOL.NS",
+   "PCJEWELLER.NS"
+  ]
+ },
+ {
+  "topPercent": 20,
+  "maxRisk": 3.0,
+  "minTurnoverCr": 100.0,
+  "skipTightBand": true,
+  "requireEdge": true,
+  "symbols": []
+ }
+]

@@ -172,5 +172,5 @@ def test_get_alerts_config_defaults(monkeypatch):
             monkeypatch.delenv(k, raising=False)
     cfg = get_alerts_config()
     assert cfg["enabled"] is False
-    assert cfg["min_buy_score"] == 60
+    assert cfg["min_buy_score"] == 0          # off: the shortlist decides
     assert cfg["top_n"] == 10
