@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -190,6 +191,7 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
     index_close = fetch_index()
     bundle = load_screen_model() if global_model_available() else None
     all_rows, fail_map = [], {}
+    last_bars = Counter()   # date of each stock's latest bar
     offset = 0
     total = len(items)
     t0 = time.time()
@@ -200,8 +202,13 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
         )
         # Re-slice from full items via offset for correct batch
         batch = items[offset:next_offset]
+        price_map = fetch_many([sym for _, sym in batch]) or {}
+        last_bars.update(
+            str(pd.Timestamp(d.index[-1]).date())
+            for d in price_map.values() if d is not None and not d.empty
+        )
         rows, fails = score_batch(
-            batch, index_close=index_close, global_bundle=bundle,
+            batch, index_close=index_close, global_bundle=bundle, price_map=price_map,
         )
         all_rows.extend(rows)
         for s, r in fails:
@@ -227,6 +234,8 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
         "engine": "global" if bundle is not None else "per-stock",
         "elapsed_s": round(time.time() - t0, 1),
         "source": "precomputed",
+        # The trading day most stocks' prices run to — not always the run date.
+        "prices_through": last_bars.most_common(1)[0][0] if last_bars else None,
     }
     return df, list(fail_map.items()), meta
 

@@ -31,6 +31,8 @@ from screener import (  # noqa: E402
     scan_universe,
 )
 
+MIN_SCORED_SHARE = 0.6
+
 
 def _norm_key(k: str) -> str:
     # Excel / Windows often saves CSV with a UTF-8 BOM on the first header.
@@ -139,8 +141,9 @@ def main():
         if args.max is not None:
             meta["max_symbols"] = args.max
 
-        # Soft quality gate: fail CI if almost nothing scored
-        min_ok = max(10, int(0.05 * (meta.get("n_requested") or len(items))))
+        # Quality gate: a normal run scores ~88% of the list. Far fewer means Yahoo
+        # throttled the job; keep yesterday's rankings instead of a partial set.
+        min_ok = max(10, int(MIN_SCORED_SHARE * (meta.get("n_requested") or len(items))))
         if meta.get("n_scored", 0) < min_ok:
             msg = (
                 f"Too few scored rows ({meta.get('n_scored')} < {min_ok}). "

@@ -67,10 +67,19 @@ Click Deploy. The first build takes several minutes (torch). Then check:
 
 Workflow: `.github/workflows/nightly-rankings.yml`
 
-- **Schedule:** weekdays 18:00 UTC (after NSE close)
+- **Schedule:** weekdays 12:17 UTC (17:47 IST, after NSE close). GitHub often starts
+  scheduled runs hours late, so there are backup slots at 15:47 and 20:47 UTC. A backup
+  exits at once if the latest session is already published (`scripts/rankings_due.py`).
+- **Failures:** a failed run opens a GitHub issue, *Nightly rankings are failing*, assigned
+  to the repo owner, and GitHub emails you about it if your notification settings allow.
+  The next good run closes it.
+- **Test runs:** set `max_symbols` when running by hand. Capped runs are not published.
 - **Manual:** GitHub → Actions → *Nightly rankings* → *Run workflow*
 - Writes/commits `rankings/rankings_latest.csv` + `rankings_meta.json`
-- Uses `requirements-rankings.txt` (lighter than full UI deps)
+- Uses `requirements-rankings.txt` (lighter than full UI deps), with every version
+  fixed by `constraints-rankings.txt` so a new release can't break the job overnight.
+  If Yahoo changes something, you may need to raise the `yfinance` version there.
+- Keeps the previous rankings when fewer than 60% of stocks could be scored
 - Commit message includes `[skip ci]`; CI also ignores `rankings/**` paths
 - **Push safety:** after a long precompute, the job re-fetches `origin/main`
   and retries the rankings commit (avoids non-fast-forward when someone else
