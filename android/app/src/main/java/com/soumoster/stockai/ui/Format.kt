@@ -1,0 +1,55 @@
+package com.soumoster.stockai.ui
+
+import com.soumoster.stockai.data.Stock
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val India = Locale.forLanguageTag("en-IN")
+const val MISSING = "–"
+
+/** ₹1,23,456.50 for Indian listings, a plain number otherwise. */
+fun Stock.money(value: Double?): String {
+    if (value == null) return MISSING
+    val number = NumberFormat.getNumberInstance(India).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }.format(value)
+    return if (isIndian) "₹$number" else number
+}
+
+fun percent(value: Double?, decimals: Int = 1): String =
+    if (value == null) MISSING else String.format(India, "%.${decimals}f%%", value * 100)
+
+/** "+0.64%" / "−0.74%" */
+fun signedPercent(value: Double?): String {
+    if (value == null) return MISSING
+    val text = percent(kotlin.math.abs(value), 2)
+    return when {
+        text == percent(0.0, 2) -> text
+        value > 0 -> "+$text"
+        else -> "−$text"
+    }
+}
+
+fun decimal(value: Double?, decimals: Int = 1): String =
+    if (value == null) MISSING else String.format(India, "%.${decimals}f", value)
+
+fun crore(value: Double?): String = if (value == null) MISSING else "₹${decimal(value)} Cr"
+
+/** "24 Dec, 12:30 pm" in the phone's time zone. */
+fun timestamp(instant: Instant): String =
+    DateTimeFormatter.ofPattern("d MMM, h:mm a", India).withZone(ZoneId.systemDefault()).format(instant)
+
+/** "24 Dec" */
+fun date(day: LocalDate): String = DateTimeFormatter.ofPattern("d MMM", India).format(day)
+
+/** 1–3 Low, up to 7 Medium, above that High — the same bands as model.py. */
+fun riskLevel(score: Double): String = when {
+    score <= 3 -> "Low"
+    score <= 7 -> "Medium"
+    else -> "High"
+}

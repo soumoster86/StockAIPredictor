@@ -426,6 +426,7 @@ the model's own predictions.
 ├── .streamlit/config.toml      # Theme (safe to commit; no secrets)
 ├── .github/workflows/ci.yml    # pytest on Python 3.11 and 3.12
 ├── tests/              # Unit + static integrity tests
+├── android/            # Native Android screener app (Kotlin); see android/README.md
 ├── journals/           # Per-user CSVs at runtime (gitignored)
 ├── alerts/             # Alert de-dupe state at runtime (gitignored)
 └── global_models/      # Created by train_global.py, then committed / LFS
@@ -552,6 +553,14 @@ Typical workflow:
 
 ---
 
+## Android App
+
+`android/` holds a native screener app that reads the nightly `rankings/` files from
+GitHub. It needs no server or login. See [android/README.md](android/README.md) to
+build and install it.
+
+---
+
 ## Deployment
 
 The repository includes `DEPLOYMENT.md` for Streamlit Community Cloud.
@@ -647,7 +656,8 @@ The stock picker loads the **full** universe. The Screener supports:
 
 1. **Precomputed rankings** — load instantly in the app:
    - **Autopilot (recommended):** GitHub Action `Nightly rankings` runs
-     Mon–Fri 18:00 UTC and commits `rankings/` to `main`.
+     Mon–Fri after the NSE close and commits `rankings/` to `main`. If it fails, it
+     opens a GitHub issue.
    - **Manual:** Actions tab → *Nightly rankings* → *Run workflow*, or locally:
      ```bash
      python scripts/precompute_rankings.py
