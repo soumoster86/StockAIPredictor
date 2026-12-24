@@ -19,7 +19,9 @@ pandas~=2.2
 numpy>=1.26,<3
 yfinance~=1.4
 curl_cffi~=0.7
-scikit-learn~=1.5
+# Must match the version that pickled global_models/*.joblib (1.8.0).
+# 1.10 cannot load them; bump only together with a retrain.
+scikit-learn~=1.8.0
 joblib~=1.4
 xgboost~=2.1
 plotly~=5.24
