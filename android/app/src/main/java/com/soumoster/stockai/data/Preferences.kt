@@ -7,7 +7,7 @@ data class NotificationSettings(val picks: Boolean = false, val watchlist: Boole
     val any: Boolean get() = picks || watchlist
 }
 
-/** Watchlist, filter and notification settings, stored on the phone only. */
+/** Watchlist, filter, position size and notification settings, stored on the phone. */
 class Preferences(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -23,6 +23,19 @@ class Preferences(context: Context) {
         set(value) = prefs.edit {
             putBoolean("notify_picks", value.picks)
             putBoolean("notify_watchlist", value.watchlist)
+        }
+
+    var sizing: Sizing
+        get() {
+            val d = Sizing()
+            return Sizing(
+                capital = prefs.getLong("capital", d.capital),
+                riskPercent = prefs.getFloat("risk_percent", d.riskPercent.toFloat()).toDouble(),
+            )
+        }
+        set(value) = prefs.edit {
+            putLong("capital", value.capital)
+            putFloat("risk_percent", value.riskPercent.toFloat())
         }
 
     var filters: Filters

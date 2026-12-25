@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,7 @@ import com.soumoster.stockai.data.Exclusion
 import com.soumoster.stockai.data.Filters
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.Screen
+import com.soumoster.stockai.data.Sizing
 import com.soumoster.stockai.data.Stock
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,6 +50,8 @@ fun StockDetail(
     filters: Filters,
     watched: Boolean,
     onToggleWatch: () -> Unit,
+    sizing: Sizing,
+    onSizing: (Sizing) -> Unit,
     onBack: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -72,7 +77,8 @@ fun StockDetail(
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp).padding(bottom = 24.dp),
         ) {
             Text(stock.name, style = MaterialTheme.typography.titleMedium, color = muted)
@@ -154,11 +160,8 @@ fun StockDetail(
 
             Section("Price levels")
             PriceLevels(stock)
-            Tile(
-                stock.rewardRisk?.let { "₹${decimal(it, 2)}" } ?: MISSING,
-                "possible reward for each ₹1 risked",
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-            )
+
+            TradePlanSection(stock, sizing, onSizing)
 
             Section("Trading")
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

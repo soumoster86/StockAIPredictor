@@ -169,9 +169,16 @@ fun DivergingBar(value: Double, marker: Double, scale: Double, modifier: Modifie
     }
 }
 
-/** Today's price on the line from its support (left) to its resistance (right). */
+/** A price on the line from a lower level (left), such as support, to a higher one (right). */
 @Composable
-fun RangeRail(price: Double, support: Double?, resistance: Double?, modifier: Modifier = Modifier) {
+fun RangeRail(
+    price: Double,
+    support: Double?,
+    resistance: Double?,
+    modifier: Modifier = Modifier,
+    lowColor: Color = Gain,
+    highColor: Color = Amber,
+) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val dot = MaterialTheme.colorScheme.onSurface
     val halo = MaterialTheme.colorScheme.background
@@ -185,8 +192,8 @@ fun RangeRail(price: Double, support: Double?, resistance: Double?, modifier: Mo
         val high = resistance ?: (price + (price - (support ?: price)))
         val x = from + (to - from) * position(price, low, high)
         drawLine(track, Offset(from, y), Offset(to, y), 6.dp.toPx(), StrokeCap.Round)
-        if (support != null) drawLine(Gain, Offset(from, y - radius), Offset(from, y + radius), 4.dp.toPx(), StrokeCap.Round)
-        if (resistance != null) drawLine(Amber, Offset(to, y - radius), Offset(to, y + radius), 4.dp.toPx(), StrokeCap.Round)
+        if (support != null) drawLine(lowColor, Offset(from, y - radius), Offset(from, y + radius), 4.dp.toPx(), StrokeCap.Round)
+        if (resistance != null) drawLine(highColor, Offset(to, y - radius), Offset(to, y + radius), 4.dp.toPx(), StrokeCap.Round)
         drawCircle(halo, radius + 2.dp.toPx(), Offset(x, y))
         drawCircle(dot, radius, Offset(x, y))
     }

@@ -46,7 +46,7 @@ DEFAULT_MAX_AGE_HOURS = 48
 RESULT_COLUMNS = [
     "Name", "Symbol", "Price", "Day", "Screen", "Probability Up",
     "Test Acc", "Baseline", "Model", "Risk", "Reward Risk",
-    "To Support", "To Resistance", "Traded Value", "Price Band", "Buy Score",
+    "To Support", "To Resistance", "Stop", "Target", "Traded Value", "Price Band", "Buy Score",
     "Momentum", "Momentum 12m", "Momentum 6m",
 ]
 # Optional user-maintained list of scrips under exchange surveillance
@@ -168,6 +168,7 @@ def score_batch(batch_items, index_close=None, global_bundle=None, price_map=Non
                 "Reward Risk": rr,
                 "To Support": to_sup,
                 "To Resistance": to_res,
+                "Stop": plan["stop"], "Target": plan["target"],
                 "Traded Value": tv / 1e7 if tv == tv else None,   # ₹ crore/day
                 "Price Band": price_band_hint(d),
                 "Buy Score": buy_score(

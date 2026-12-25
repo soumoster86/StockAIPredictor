@@ -89,6 +89,8 @@ fun StockAiUi(
             filters = state.filters,
             watched = open.symbol in state.watchlist,
             onToggleWatch = { viewModel.toggleWatch(open.symbol) },
+            sizing = state.sizing,
+            onSizing = viewModel::setSizing,
             onBack = { openSymbol = null },
         )
         return

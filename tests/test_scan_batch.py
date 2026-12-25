@@ -94,3 +94,24 @@ def test_filter_rankings_to_watchlist():
     out = filter_rankings_to_watchlist(df, stocks)
     assert list(out["Symbol"]) == ["AAA.NS", "BBB.NS"]
     assert out.loc[out["Symbol"] == "AAA.NS", "Name"].iloc[0] == "Alpha Co"
+
+
+def test_score_batch_records_the_trade_plan(tmp_path):
+    from conftest import synthetic
+
+    from data import add_features
+    from model import compute_trade_plan, find_support_resistance
+    from screener import RESULT_COLUMNS, score_batch
+
+    d = synthetic(n=520)
+    raw = d[["Open", "High", "Low", "Close", "Volume"]]
+    rows, failures = score_batch([("A", "A.NS")], price_map={"A.NS": raw})
+    assert not failures
+    f = add_features(raw)
+    s = find_support_resistance(f)
+    plan = compute_trade_plan(f, s["support"], s["resistance"])
+    assert rows[0]["Stop"] == plan["stop"] < rows[0]["Price"] < rows[0]["Target"] == plan["target"]
+
+    csv_path, _ = save_rankings(pd.DataFrame(rows), [], {}, directory=tmp_path)
+    saved = list(pd.read_csv(csv_path).columns)
+    assert saved == [c for c in RESULT_COLUMNS if c in saved]

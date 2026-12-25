@@ -100,7 +100,7 @@ fun FilterSheet(filters: Filters, matches: Int, byMomentum: Boolean, onChange: (
 }
 
 @Composable
-private fun LabeledSlider(
+internal fun LabeledSlider(
     label: String,
     value: String,
     position: Float,

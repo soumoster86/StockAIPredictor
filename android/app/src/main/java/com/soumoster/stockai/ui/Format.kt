@@ -21,6 +21,15 @@ fun Stock.money(value: Double?): String {
     return if (isIndian) "₹$number" else number
 }
 
+/** 1,23,457 */
+fun wholeNumber(value: Double): String =
+    NumberFormat.getNumberInstance(India).apply { maximumFractionDigits = 0 }.format(value)
+
+fun wholeRupees(value: Double): String = "₹${wholeNumber(value)}"
+
+/** Like [money], for totals where paise are noise. */
+fun Stock.wholeMoney(value: Double): String = if (isIndian) wholeRupees(value) else wholeNumber(value)
+
 fun percent(value: Double?, decimals: Int = 1): String =
     if (value == null) MISSING else String.format(India, "%.${decimals}f%%", value * 100)
 
