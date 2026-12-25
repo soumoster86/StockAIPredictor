@@ -34,8 +34,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.soumoster.stockai.R
+import com.soumoster.stockai.data.ChartRange
 import com.soumoster.stockai.data.Exclusion
 import com.soumoster.stockai.data.Filters
+import com.soumoster.stockai.data.PriceHistory
+import com.soumoster.stockai.data.Quote
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.Screen
 import com.soumoster.stockai.data.Sizing
@@ -45,6 +48,8 @@ import com.soumoster.stockai.data.Stock
 @Composable
 fun StockDetail(
     stock: Stock,
+    quote: Quote?,
+    loadHistory: suspend (ChartRange) -> PriceHistory?,
     rankings: Rankings,
     screen: Screen,
     filters: Filters,
@@ -83,16 +88,21 @@ fun StockDetail(
         ) {
             Text(stock.name, style = MaterialTheme.typography.titleMedium, color = muted)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stock.money(stock.price), style = MaterialTheme.typography.headlineLarge.tabular)
-                ChangePill(stock.dayChange)
+                Text(stock.money(quote?.price ?: stock.price), style = MaterialTheme.typography.headlineLarge.tabular)
+                ChangePill(if (quote != null) quote.change else stock.dayChange)
             }
             Text(
-                rankings.meta.pricesThrough?.let { "Close on ${date(it)}" }
-                    ?: "Last close in the rankings from ${timestamp(rankings.meta.generatedAt)}",
+                when {
+                    quote == null -> "Close on ${date(rankings.session)}"
+                    quote.day > rankings.session ->
+                        "Price at ${timestamp(quote.time)}. Everything below the chart uses the ${date(rankings.session)} close."
+                    else -> "Price at ${timestamp(quote.time)}"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
             )
 
+            PriceChart(stock, quote, loadHistory)
             if (stock.sellFlag) SellCallout()
 
             Row(
@@ -161,7 +171,7 @@ fun StockDetail(
             Section("Price levels")
             PriceLevels(stock)
 
-            TradePlanSection(stock, sizing, onSizing)
+            TradePlanSection(stock, quote?.price, sizing, onSizing)
 
             Section("Trading")
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

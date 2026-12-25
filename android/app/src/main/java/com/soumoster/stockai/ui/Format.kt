@@ -1,5 +1,6 @@
 package com.soumoster.stockai.ui
 
+import com.soumoster.stockai.data.IndiaTime
 import com.soumoster.stockai.data.Stock
 import java.text.NumberFormat
 import java.time.Instant
@@ -52,6 +53,17 @@ fun crore(value: Double?): String = if (value == null) MISSING else "₹${decima
 /** "24 Dec, 12:30 pm" in the phone's time zone. */
 fun timestamp(instant: Instant): String =
     DateTimeFormatter.ofPattern("d MMM, h:mm a", India).withZone(ZoneId.systemDefault()).format(instant)
+
+/** "3:30 pm" in the phone's time zone. */
+fun clock(instant: Instant): String =
+    DateTimeFormatter.ofPattern("h:mm a", India).withZone(ZoneId.systemDefault()).format(instant)
+
+/** The trading day, "24 Dec". */
+fun date(instant: Instant): String = date(instant.atZone(IndiaTime).toLocalDate())
+
+/** "24 Dec 2026" */
+fun fullDate(instant: Instant): String =
+    DateTimeFormatter.ofPattern("d MMM yyyy", India).withZone(IndiaTime).format(instant)
 
 /** "24 Dec" */
 fun date(day: LocalDate): String = DateTimeFormatter.ofPattern("d MMM", India).format(day)

@@ -122,7 +122,7 @@ fun parseTrackRecord(json: String): TrackRecord {
 class TrackRecordRepository(
     cacheDir: File,
     private val baseUrl: String,
-    private val fetch: (String) -> String = ::httpGet,
+    private val fetch: (String) -> String = { httpGet(it) },
 ) {
     private val file = File(cacheDir, "track_record.json")
     private val _record = MutableStateFlow<TrackRecord?>(null)
