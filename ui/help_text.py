@@ -27,7 +27,7 @@ HELP = {
     "reward_risk": "How much you stand to gain per rupee risked. 1:2.5 means risking ₹1 to potentially make ₹2.50. Professionals rarely take trades below 1:1.5.",
     "capital": "Your total trading capital — the pot you size every position from.",
     "risk_per_trade": "The percentage of capital you accept losing if this one trade hits its stop loss. The classic rule is 1–2%: it takes dozens of consecutive losses to do serious damage.",
-    "position_shares": "Shares to buy so that hitting the stop loses exactly your chosen risk amount: (capital × risk%) ÷ (entry − stop). Capped so the position never costs more than your capital.",
+    "position_shares": "Shares to buy so that selling at the stop loses about your chosen risk amount: (capital × risk%) ÷ (entry − stop). Capped so the position never costs more than your capital.",
     "calibrate": "Remaps the model's probabilities so they match reality: if the raw model says '75%' but such days only rise 60% of the time, calibrated output says 60%. Makes percentages honest; doesn't make the model smarter, and on limited data can slightly blur sharp predictions.",
     "brier": "Average squared error of the probabilities (lower = better). The number to beat is the baseline — what you'd score by always predicting the historical average. Beating it means the probabilities carry real information.",
     "ece": "Expected Calibration Error: the average gap between stated probability and observed frequency. 0.02 = percentages are trustworthy; 0.10+ = when the model says 70%, don't believe 70%.",
