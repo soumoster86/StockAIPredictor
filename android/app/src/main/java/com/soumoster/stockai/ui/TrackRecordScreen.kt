@@ -1,11 +1,14 @@
 package com.soumoster.stockai.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -46,6 +51,7 @@ import com.soumoster.stockai.data.CurvePoint
 import com.soumoster.stockai.data.PastPick
 import com.soumoster.stockai.data.TrackRecord
 import com.soumoster.stockai.data.Verdict
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -57,19 +63,30 @@ fun TrackRecordCard(record: TrackRecord, byMomentum: Boolean, onOpen: () -> Unit
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Track record since ${date(record.firstBuy)}",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Track record since ${date(record.firstBuy)}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                // The back arrow, turned round: tapping goes further in.
+                Icon(
+                    painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp).rotate(180f),
+                )
+            }
             Totals(record)
+            Chart(record.curve, Modifier.fillMaxWidth().height(56.dp), axes = false)
             if (byMomentum) {
                 Text(
                     if (record.methods.size > 1) {
-                        "Includes picks from the earlier Buy Score ranking. Tap to see each on its own."
+                        "Includes the earlier Buy Score ranking."
                     } else {
-                        "From the earlier Buy Score ranking. Momentum has no live results yet."
+                        "Earlier Buy Score ranking. Momentum has no live results yet."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,6 +137,8 @@ fun TrackRecordScreen(
     onBack: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // One scale for every row, so bar lengths can be compared. A rare huge move is cut off.
+    val scale = record.picks.maxOfOrNull { maxOf(abs(it.result), abs(it.nifty)) }?.coerceIn(0.02, 0.15) ?: 0.15
     Scaffold(
         topBar = {
             TopAppBar(
@@ -135,14 +154,6 @@ fun TrackRecordScreen(
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding)) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
-                    Text(
-                        "If you had bought every day's top ${record.topN} at the next market open and sold " +
-                            "after ${record.holdSessions} trading days, compared with the same money in the " +
-                            "Nifty 500 on the same days. After estimated trading costs.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = muted,
-                        modifier = Modifier.padding(bottom = 16.dp),
-                    )
                     Totals(record)
                     Chart(record.curve, Modifier.fillMaxWidth().height(220.dp).padding(top = 16.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -151,44 +162,87 @@ fun TrackRecordScreen(
                         }
                     }
                     Text(
-                        verdict(record.verdict),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(top = 16.dp),
+                        "Each day's top ${record.topN}, bought at the next open and held ${record.holdSessions} " +
+                            "trading days, after costs.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
+                    VerdictCard(record.verdict)
                     if (record.averageReturn != null) {
-                        Fact(
-                            "Average pick",
-                            signedPercent(record.averageReturn, 1),
-                            "The Nifty 500 averaged ${signedPercent(record.averageNifty, 1)} over the same days.",
+                        TilePair(
+                            signedPercent(record.averageReturn, 1) to "Average pick",
+                            signedPercent(record.averageNifty, 1) to "Nifty 500, same days",
                         )
-                        Fact("Picks that beat the Nifty 500", percent(record.beatNifty, 0))
+                        if (record.beatNifty != null) {
+                            Measure(
+                                "Picks that beat the Nifty 500",
+                                percent(record.beatNifty, 0),
+                                record.beatNifty.toFloat(),
+                                Gain,
+                                marker = 0.5f,
+                                note = "The line marks half.",
+                            )
+                        }
                     }
                     if (record.methods.size > 1) {
                         Section("By ranking method")
                         record.methods.forEach {
-                            Fact(
-                                it.method,
-                                signedPercent(it.totalReturn, 1),
-                                "Nifty 500 ${signedPercent(it.totalNifty, 1)}, ${date(it.firstBuy)} to " +
-                                    "${date(it.last)}. Finished picks: ${it.closed}.",
+                            Text(it.method, style = MaterialTheme.typography.bodyLarge)
+                            TilePair(
+                                signedPercent(it.totalReturn, 1) to "Top picks",
+                                signedPercent(it.totalNifty, 1) to "Nifty 500",
+                            )
+                            Text(
+                                "${date(it.firstBuy)} to ${date(it.last)}, ${it.closed} finished picks",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = muted,
+                                modifier = Modifier.padding(bottom = 12.dp),
                             )
                         }
                     }
                     Section("Past picks")
+                    Text("Bar: the pick. Blue line: the Nifty 500.", style = MaterialTheme.typography.bodySmall, color = muted)
                     Text(notes(record), style = MaterialTheme.typography.bodySmall, color = muted)
                 }
             }
-            items(record.picks) { PastPickRow(it, onClick = { onOpen(it.symbol) }) }
+            items(record.picks) { PastPickRow(it, scale, onClick = { onOpen(it.symbol) }) }
         }
     }
 }
 
-private fun verdict(verdict: Verdict): String = when (verdict) {
-    Verdict.AHEAD -> "The picks have beaten the Nifty 500, by more than luck would usually explain."
-    Verdict.BEHIND ->
-        "The picks have done worse than the Nifty 500, by more than bad luck would usually explain. " +
-            "Use them as names to research, not as a strategy."
-    Verdict.TOO_EARLY -> "Too early to call. A gap this size could still be luck."
+/** Two figures to read against each other. */
+@Composable
+private fun TilePair(first: Pair<String, String>, second: Pair<String, String>) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Tile(first.first, first.second, Modifier.weight(1f).fillMaxHeight())
+        Tile(second.first, second.second, Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun VerdictCard(verdict: Verdict) {
+    val (color, title, body) = when (verdict) {
+        Verdict.AHEAD -> Triple(Gain, "Ahead of the Nifty 500", "By more than luck would usually explain.")
+        Verdict.BEHIND -> Triple(
+            Loss,
+            "Behind the Nifty 500",
+            "By more than bad luck would usually explain. Use the picks as names to research, not as a strategy.",
+        )
+        Verdict.TOO_EARLY -> Triple(Amber, "Too early to call", "A gap this size could still be luck.")
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp)
+            .background(color.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+            .padding(14.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = color)
+        Text(body, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 private fun notes(record: TrackRecord): String = buildList {
@@ -201,40 +255,38 @@ private fun notes(record: TrackRecord): String = buildList {
 }.joinToString(" ")
 
 @Composable
-private fun PastPickRow(pick: PastPick, onClick: () -> Unit) {
+private fun PastPickRow(pick: PastPick, scale: Double, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.clickable(onClick = onClick)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    pick.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    pick.ticker + " · " + date(pick.bought) +
-                        if (pick.closed) " to ${date(pick.last)}" else ", still held",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        pick.ticker,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        date(pick.bought) + if (pick.closed) " to ${date(pick.last)}" else ", still held",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        signedPercent(pick.result, 1),
+                        style = MaterialTheme.typography.titleMedium.tabular,
+                        color = changeColor(pick.result),
+                    )
+                    Text(
+                        "Nifty ${signedPercent(pick.nifty, 1)}",
+                        style = MaterialTheme.typography.bodySmall.tabular,
+                        color = muted,
+                    )
+                }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    signedPercent(pick.result, 1),
-                    style = MaterialTheme.typography.titleMedium.tabular,
-                    color = changeColor(pick.result),
-                )
-                Text(
-                    "Nifty ${signedPercent(pick.nifty, 1)}",
-                    style = MaterialTheme.typography.bodySmall.tabular,
-                    color = muted,
-                )
-            }
+            DivergingBar(pick.result, pick.nifty, scale, Modifier.padding(top = 6.dp))
         }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -242,7 +294,7 @@ private fun PastPickRow(pick: PastPick, onClick: () -> Unit) {
 
 /** Value of ₹100 over time, on a scale of round numbers. */
 @Composable
-private fun Chart(curve: List<CurvePoint>, modifier: Modifier) {
+private fun Chart(curve: List<CurvePoint>, modifier: Modifier, axes: Boolean = true) {
     val grid = MaterialTheme.colorScheme.outlineVariant
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val measurer = rememberTextMeasurer()
@@ -252,20 +304,21 @@ private fun Chart(curve: List<CurvePoint>, modifier: Modifier) {
     val low = curve.minOf { minOf(it.picks, it.nifty) }.coerceAtMost(100.0)
     val high = curve.maxOf { maxOf(it.picks, it.nifty) }.coerceAtLeast(100.0)
     val step = listOf(1, 2, 5, 10, 20, 50, 100, 200, 500).firstOrNull { (high - low) / it <= 4 } ?: 1000
-    val bottom = floor(low / step) * step
-    val top = maxOf(ceil(high / step) * step, bottom + step)
+    val bottom = if (axes) floor(low / step) * step else low
+    val top = if (axes) maxOf(ceil(high / step) * step, bottom + step) else maxOf(high, low + 1)
 
     Canvas(modifier.semantics { contentDescription = description }) {
-        val lines = generateSequence(bottom) { it + step }.takeWhile { it <= top + 1e-9 }.toList()
-        val labels = lines.map { measurer.measure("₹${decimal(it, 0)}", labelStyle) }
-        val left = labels.maxOf { it.size.width } + 8.dp.toPx()
-        val inset = labels.maxOf { it.size.height } / 2f
+        // Without axes, the only line is where the ₹100 started.
+        val lines = if (axes) generateSequence(bottom) { it + step }.takeWhile { it <= top + 1e-9 }.toList() else listOf(100.0)
+        val labels = if (axes) lines.map { measurer.measure("₹${decimal(it, 0)}", labelStyle) } else emptyList()
+        val left = labels.maxOfOrNull { it.size.width }?.let { it + 8.dp.toPx() } ?: 0f
+        val inset = labels.maxOfOrNull { it.size.height }?.let { it / 2f } ?: 2.dp.toPx()
         fun y(value: Double) = (inset + (top - value) / (top - bottom) * (size.height - 2 * inset)).toFloat()
         fun x(i: Int) = left + (size.width - left) * i / (curve.size - 1).coerceAtLeast(1)
 
         lines.forEachIndexed { i, value ->
             drawLine(grid, Offset(left, y(value)), Offset(size.width, y(value)), 1.dp.toPx())
-            drawText(labels[i], topLeft = Offset(0f, y(value) - labels[i].size.height / 2f))
+            if (axes) drawText(labels[i], topLeft = Offset(0f, y(value) - labels[i].size.height / 2f))
         }
         fun plot(color: Color, dash: PathEffect?, value: (CurvePoint) -> Double) {
             val path = Path()
