@@ -1,5 +1,7 @@
 package com.soumoster.stockai.ui
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -43,12 +47,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.soumoster.stockai.LoadError
 import com.soumoster.stockai.R
 import com.soumoster.stockai.data.Rankings
@@ -91,6 +98,7 @@ fun TopPicks(
     if (shown.isEmpty()) {
         Message(
             title = "No stocks pass your filters",
+            icon = R.drawable.ic_tune,
             body = "Try a higher top percentage or risk limit.",
             action = "Edit filters",
             onAction = onEditFilters,
@@ -98,23 +106,27 @@ fun TopPicks(
         return
     }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-        item {
-            Text(
-                "${shown.size} of ${screen.shortlist.size} shortlisted, " +
-                    (if (screen.byMomentum) "strongest price trend first. " else "best Buy Score first. ") +
-                    "Reviewing every two weeks is enough.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
         if (trackRecord != null) item { TrackRecordCard(trackRecord, screen.byMomentum, onOpenTrackRecord) }
+        item {
+            FlowRow(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "${shown.size} of ${screen.shortlist.size} shortlisted",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Legend(if (screen.byMomentum) "Momentum" else "Buy Score")
+            }
+        }
         itemsIndexed(shown, key = { _, s -> s.symbol }) { i, stock ->
             StockRow(stock, rank = i + 1, onClick = { onOpen(stock.symbol) })
         }
         item {
             Text(
-                "Research leads, not advice. " + if (screen.byMomentum) {
+                "Research leads, not advice. Reviewing every two weeks is enough. " + if (screen.byMomentum) {
                     "In tests on 2018 to 2026 this ranking beat the Nifty 500, but it trailed in three of " +
                         "those years and once fell by more than a third."
                 } else {
@@ -188,6 +200,10 @@ fun AllStocks(
                     "Newly listed companies need about two years of prices first.",
             )
         } else {
+            Legend(
+                if (rankings.rankedByMomentum) "Momentum" else "Buy Score",
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(results, key = { it.symbol }) { stock ->
                     StockRow(stock, rank = null, onClick = { onOpen(stock.symbol) })
@@ -209,12 +225,21 @@ fun Watchlist(
         Message(
             title = "Your watchlist is empty",
             body = "Open a stock and tap the star to follow it here.",
+            icon = R.drawable.ic_star_outline,
         )
         return
     }
     val scored = watchlist.mapNotNull(rankings::find).sortedWith(defaultSort(rankings).order)
     val missing = watchlist.filter { rankings.find(it) == null }.sorted()
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        if (scored.isNotEmpty()) {
+            item {
+                Legend(
+                    if (rankings.rankedByMomentum) "Momentum" else "Buy Score",
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
         items(scored, key = { it.symbol }) { stock ->
             StockRow(stock, rank = null, onClick = { onOpen(stock.symbol) })
         }
@@ -248,49 +273,61 @@ private fun StockRow(stock: Stock, rank: Int?, onClick: () -> Unit) {
             if (rank != null) {
                 Text(
                     "$rank",
-                    style = MaterialTheme.typography.titleMedium.tabular,
+                    style = MaterialTheme.typography.labelLarge.tabular,
                     color = muted,
-                    modifier = Modifier.widthIn(min = 32.dp),
+                    modifier = Modifier.widthIn(min = 22.dp),
                 )
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stock.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    stock.ticker,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
-                Spacer(Modifier.height(4.dp))
-                // Wraps between figures, never inside one, at large font sizes.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf(
-                        stock.momentum?.let { "Momentum ${decimal(it, 0)}" } ?: "Score ${decimal(stock.buyScore, 0)}",
-                        "Chance ${percent(stock.probability)}",
-                        "Risk ${decimal(stock.risk)}",
-                    ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium.tabular) }
-                    if (stock.sellFlag) {
-                        Text(
-                            "SELL flag",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Loss,
-                        )
-                    }
-                }
+            if (stock.momentum != null) {
+                ScoreRing(stock.momentum, "Momentum", size = 42.sp, numberSize = 14.sp)
+            } else {
+                ScoreRing(stock.buyScore, "Buy Score", size = 42.sp, numberSize = 14.sp)
             }
             Spacer(Modifier.width(12.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(stock.money(stock.price), style = MaterialTheme.typography.titleMedium.tabular)
-                Text(
-                    signedPercent(stock.dayChange),
-                    style = MaterialTheme.typography.bodyMedium.tabular,
-                    color = changeColor(stock.dayChange),
-                )
+            // Ticker shares its line with the price, the name with the day's move, so neither is squeezed.
+            Column(Modifier.weight(1f)) {
+                // The price drops to its own line rather than cutting the ticker short at large font sizes.
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(
+                        Modifier.padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stock.ticker,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (stock.sellFlag) SellBadge()
+                    }
+                    Text(stock.money(stock.price), style = MaterialTheme.typography.titleMedium.tabular)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stock.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    ChangePill(stock.dayChange)
+                }
+                // Wraps between the two figures, never inside one, at large font sizes.
+                FlowRow(
+                    Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        Modifier.clearAndSetSemantics { contentDescription = "Risk ${decimal(stock.risk)} of 10" },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RiskMeter(stock.risk, Modifier.size(56.dp, 8.dp))
+                        Text(decimal(stock.risk), style = MaterialTheme.typography.bodySmall.tabular)
+                    }
+                    Text("Chance ${percent(stock.probability)}", style = MaterialTheme.typography.bodySmall.tabular)
+                }
             }
         }
         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -334,13 +371,31 @@ fun FirstLoadFailed(error: LoadError?, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun Message(title: String, body: String, action: String? = null, onAction: () -> Unit = {}) {
+private fun Message(
+    title: String,
+    body: String,
+    action: String? = null,
+    onAction: () -> Unit = {},
+    @DrawableRes icon: Int? = null,
+) {
     // Scrollable so pull-to-refresh still works when there is no list.
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PaddingValues(32.dp, 96.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (icon != null) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                    .padding(20.dp)
+                    .size(40.dp),
+            )
+        }
         Text(
             title,
             style = MaterialTheme.typography.titleLarge,

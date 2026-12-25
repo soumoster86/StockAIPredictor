@@ -11,8 +11,8 @@ android {
         applicationId = "com.soumoster.stockai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
 
         // Folder holding rankings_latest.csv and rankings_meta.json. Must be publicly readable.
         buildConfigField(

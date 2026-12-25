@@ -17,6 +17,9 @@ server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` an
 - **Offline:** the last downloaded rankings stay available. A banner says when they are out
   of date or GitHub can't be reached.
 
+Figures are drawn as well as written: a ring for momentum, blocks for risk, bars for the model's
+chance and past accuracy, ticks for your filters and a line from support to resistance.
+
 Not included yet: live prices, full model analysis, price charts and the journal.
 
 ## Build and install
