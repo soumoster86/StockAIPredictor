@@ -50,7 +50,9 @@ Play, create your own signing key and change `signingConfig` in `app/build.gradl
 - **The shortlist logic exists twice:** `rank_buy_candidates` in `model.py` and
   `data/Screener.kt`. After changing the Python version, run
   `python android/tools/make_fixtures.py` from the repo root, then the tests; they fail if the
-  two disagree. Rankings files without a Momentum column still use the older Buy Score rule.
+  two disagree. GitHub runs both sides on every pull request: `tests/test_android_parity.py`
+  checks Python against the saved shortlists, and `ScreenerParityTest` checks the app. Rankings
+  files without a Momentum column still use the older Buy Score rule.
 - **Notifications come from the phone, not a server.** About every three hours Android lets the
   app check for new rankings and compare them with its saved copy. Some phones stop background
   work to save battery; if notifications don't arrive, set the app's battery use to

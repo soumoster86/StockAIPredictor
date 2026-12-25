@@ -8,6 +8,8 @@ Writes a sample of the current rankings, plus the shortlist Python produces for
 several filter settings, to android/app/src/test/resources/. The files named
 *_before_momentum are a fixed sample in the older format, which the app must
 still rank by the older rule; only their expected shortlists are rewritten.
+
+tests/test_android_parity.py fails when these files no longer match model.py.
 """
 import json
 import sys
@@ -44,7 +46,8 @@ def main():
     write_expected("rankings_before_momentum.csv", "expected_before_momentum.json")
 
 
-def write_expected(rankings, expected):
+def expected_cases(rankings):
+    """The shortlist Python produces from a sample file, for each of CASES."""
     df = pd.read_csv(OUT / rankings)
     cases = []
     for pct, risk, turnover, tight, edge in CASES:
@@ -58,7 +61,13 @@ def write_expected(rankings, expected):
             "skipTightBand": tight, "requireEdge": edge,
             "symbols": [] if picks.empty else picks["Symbol"].tolist(),
         })
-        print(cases[-1]["topPercent"], len(cases[-1]["symbols"]))
+    return cases
+
+
+def write_expected(rankings, expected):
+    cases = expected_cases(rankings)
+    for case in cases:
+        print(case["topPercent"], len(case["symbols"]))
     (OUT / expected).write_text(
         json.dumps(cases, indent=1) + "\n", encoding="utf-8", newline="\n",
     )

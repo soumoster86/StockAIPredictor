@@ -438,7 +438,7 @@ the model's own predictions.
 ├── .gitignore          # Secrets, journals/, alerts/, caches, venv
 ├── .gitattributes      # Git LFS pointers for *.joblib (optional)
 ├── .streamlit/config.toml      # Theme (safe to commit; no secrets)
-├── .github/workflows/ci.yml    # pytest on Python 3.11 and 3.12
+├── .github/workflows/ci.yml    # pytest on Python 3.11 and 3.12, Android unit tests
 ├── tests/              # Unit + static integrity tests
 ├── android/            # Native Android screener app (Kotlin); see android/README.md
 ├── journals/           # Per-user CSVs at runtime (gitignored)
@@ -618,7 +618,8 @@ pytest tests/test_model.py
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same suite on Python **3.11** and
-**3.12** for every push and pull request.
+**3.12**, plus the Android app's unit tests, for every push to `main` and every
+pull request.
 
 The tests cover:
 
