@@ -1,6 +1,6 @@
-"""The Android app's saved shortlists must match rank_buy_candidates.
+"""The Android app's saved results must match rank_buy_candidates and position_size.
 
-The app has its own copy of the shortlist logic, tested against files that
+The app has its own copy of both, tested against files that
 android/tools/make_fixtures.py writes. This catches the other half: a change to
 the Python version that leaves those files, and so the app, behind."""
 import importlib.util
@@ -28,5 +28,14 @@ def test_saved_shortlists_match_python(rankings, expected):
     saved = json.loads((tool.OUT / expected).read_text(encoding="utf-8"))
     assert tool.expected_cases(rankings) == saved, (
         "The shortlist logic changed. Update android/.../data/Screener.kt to match, then run "
+        "python android/tools/make_fixtures.py"
+    )
+
+
+def test_saved_positions_match_python():
+    tool = _tool()
+    saved = json.loads((tool.OUT / "expected_positions.json").read_text(encoding="utf-8"))
+    assert tool.expected_positions() == saved, (
+        "Position sizing changed. Update android/.../data/TradePlan.kt to match, then run "
         "python android/tools/make_fixtures.py"
     )

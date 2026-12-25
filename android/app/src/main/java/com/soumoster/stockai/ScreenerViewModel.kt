@@ -9,6 +9,7 @@ import com.soumoster.stockai.data.MismatchedRankingsException
 import com.soumoster.stockai.data.NotificationSettings
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.Screen
+import com.soumoster.stockai.data.Sizing
 import com.soumoster.stockai.data.TrackRecord
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ data class UiState(
     /** Null until one has been downloaded; the app works without it. */
     val trackRecord: TrackRecord? = null,
     val filters: Filters = Filters(),
+    val sizing: Sizing = Sizing(),
     val watchlist: Set<String> = emptySet(),
     val notifications: NotificationSettings = NotificationSettings(),
     val loading: Boolean = true,
@@ -42,6 +44,7 @@ class ScreenerViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         UiState(
             filters = preferences.filters,
+            sizing = preferences.sizing,
             watchlist = preferences.watchlist,
             notifications = preferences.notifications,
         ),
@@ -119,6 +122,11 @@ class ScreenerViewModel(app: Application) : AndroidViewModel(app) {
                 screen = state.rankings?.let { Screen(it.stocks, filters) },
             )
         }
+    }
+
+    fun setSizing(sizing: Sizing) {
+        preferences.sizing = sizing
+        _state.update { it.copy(sizing = sizing) }
     }
 
     fun setNotifications(settings: NotificationSettings) {

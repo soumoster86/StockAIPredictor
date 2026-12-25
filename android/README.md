@@ -12,13 +12,15 @@ server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` an
 - **Watchlist:** starred stocks, saved on the phone.
 - **Stock details:** momentum, probability, Buy Score, risk, support, resistance, liquidity, and why a
   stock is or isn't shortlisted.
+- **Trade plan:** where to buy, stop and take profit, on each stock's page, and how many shares keep
+  the loss within the risk you choose. Your capital and risk are saved on the phone.
 - **Notifications:** optional, off until you tap the bell. One for new top picks, one for
   starred stocks that join or leave the shortlist or move 5% or more in a day.
 - **Offline:** the last downloaded rankings stay available. A banner says when they are out
   of date or GitHub can't be reached.
 
 Figures are drawn as well as written: a ring for momentum, blocks for risk, bars for the model's
-chance and past accuracy, ticks for your filters and a line from support to resistance.
+chance and past accuracy, ticks for your filters and lines for price levels and the trade plan.
 
 Not included yet: live prices, full model analysis, price charts and the journal.
 
@@ -47,12 +49,14 @@ Play, create your own signing key and change `signingConfig` in `app/build.gradl
 
 - **The GitHub repo must stay public.** If it becomes private, host the files elsewhere and
   change `RANKINGS_URL` in `app/build.gradle.kts`. Never put a GitHub token in the app.
-- **The shortlist logic exists twice:** `rank_buy_candidates` in `model.py` and
-  `data/Screener.kt`. After changing the Python version, run
+- **Two pieces of logic exist twice:** `rank_buy_candidates` in `model.py` and `data/Screener.kt`,
+  and `position_size` in `model.py` and `data/TradePlan.kt`. After changing a Python version, run
   `python android/tools/make_fixtures.py` from the repo root, then the tests; they fail if the
   two disagree. GitHub runs both sides on every pull request: `tests/test_android_parity.py`
-  checks Python against the saved shortlists, and `ScreenerParityTest` checks the app. Rankings
-  files without a Momentum column still use the older Buy Score rule.
+  checks Python against the saved results, and `ScreenerParityTest` and `TradePlanTest` check the
+  app. Rankings files without a Momentum column still use the older Buy Score rule.
+- **The stop and target come from the nightly job** (`Stop` and `Target` in `rankings_latest.csv`).
+  Files made before it recorded them show a note instead of a plan.
 - **Notifications come from the phone, not a server.** About every three hours Android lets the
   app check for new rankings and compare them with its saved copy. Some phones stop background
   work to save battery; if notifications don't arrive, set the app's battery use to

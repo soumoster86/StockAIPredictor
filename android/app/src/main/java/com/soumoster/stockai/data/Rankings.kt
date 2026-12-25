@@ -23,6 +23,9 @@ data class Stock(
     val rewardRisk: Double?,
     val toSupport: Double?,
     val toResistance: Double?,
+    /** Trade plan levels. Null in files made before the nightly job recorded them. */
+    val stop: Double?,
+    val target: Double?,
     /** Median daily traded value, in ₹ crore. */
     val tradedValueCr: Double?,
     val priceBand: Double?,
@@ -112,6 +115,8 @@ fun parseRankings(csv: String): List<Stock> {
             rewardRisk = number("Reward Risk"),
             toSupport = number("To Support"),
             toResistance = number("To Resistance"),
+            stop = number("Stop"),
+            target = number("Target"),
             tradedValueCr = number("Traded Value"),
             priceBand = number("Price Band"),
             buyScore = number("Buy Score"),
