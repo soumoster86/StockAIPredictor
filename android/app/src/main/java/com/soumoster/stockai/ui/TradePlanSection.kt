@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.soumoster.stockai.data.MAX_CAPITAL
 import com.soumoster.stockai.data.MAX_PARTICIPATION
 import com.soumoster.stockai.data.Position
 import com.soumoster.stockai.data.SizeLimit
@@ -37,7 +38,7 @@ import com.soumoster.stockai.data.plan
 import com.soumoster.stockai.data.positionSize
 import kotlin.math.roundToInt
 
-private const val MAX_CAPITAL_DIGITS = 10
+private val MAX_CAPITAL_DIGITS = MAX_CAPITAL.toString().length
 
 /** Where to buy, give up and take profit, and how many shares that allows. */
 @Composable
@@ -103,8 +104,9 @@ private fun Level(label: String, price: String, detail: String, color: Color, al
     }
 }
 
+/** Capital and risk per trade, here and in Settings. */
 @Composable
-private fun SizingInputs(sizing: Sizing, onSizing: (Sizing) -> Unit) {
+internal fun SizingInputs(sizing: Sizing, onSizing: (Sizing) -> Unit) {
     val focus = LocalFocusManager.current
     // Kept apart from the saved amount so the field can be empty while typing.
     var text by rememberSaveable { mutableStateOf(sizing.capital.toString()) }

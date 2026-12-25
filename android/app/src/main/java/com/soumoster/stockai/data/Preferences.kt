@@ -7,9 +7,24 @@ data class NotificationSettings(val picks: Boolean = false, val watchlist: Boole
     val any: Boolean get() = picks || watchlist
 }
 
+enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+
 /** Watchlist, filter, position size and notification settings, stored on the phone. */
 class Preferences(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var theme: ThemeMode
+        get() = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.DARK
+        set(value) = prefs.edit { putString("theme", value.name) }
+
+    var name: String?
+        get() = prefs.getString("profile_name", null)
+        set(value) = prefs.edit { putString("profile_name", value) }
+
+    /** Epoch milliseconds; 0 when no backup has been saved. */
+    var lastBackup: Long
+        get() = prefs.getLong("last_backup", 0)
+        set(value) = prefs.edit { putLong("last_backup", value) }
 
     var watchlist: Set<String>
         get() = prefs.getStringSet("watchlist", null)?.toSet().orEmpty()

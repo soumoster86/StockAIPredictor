@@ -120,7 +120,7 @@ fun SellBadge() {
         "SELL",
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
-        color = Color(0xFF2A0A0C),
+        color = OnAccent,
         modifier = Modifier
             .background(Loss, RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp)

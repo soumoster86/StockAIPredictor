@@ -38,6 +38,9 @@ val Stock.plan: TradePlan?
         )
     }
 
+/** Ten digits: more than anyone will type by accident. */
+const val MAX_CAPITAL = 9_999_999_999
+
 /** What the user is willing to put at stake. Defaults match the web app. */
 data class Sizing(val capital: Long = 1_000_000, val riskPercent: Double = 1.0)
 

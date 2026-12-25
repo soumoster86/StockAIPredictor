@@ -11,7 +11,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,6 +29,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -38,6 +38,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.soumoster.stockai.R
 import com.soumoster.stockai.ScreenerViewModel
+import com.soumoster.stockai.SettingsViewModel
 
 enum class Tab(val label: String, val title: String, @param:DrawableRes val icon: Int) {
     PICKS("Top picks", "Top picks", R.drawable.ic_trending_up),
@@ -50,6 +51,8 @@ enum class Tab(val label: String, val title: String, @param:DrawableRes val icon
 fun StockAiUi(
     requestedTab: Tab?,
     onTabOpened: () -> Unit,
+    settings: SettingsViewModel,
+    settingsActions: SettingsActions,
     viewModel: ScreenerViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -62,7 +65,7 @@ fun StockAiUi(
     var openSymbol by rememberSaveable { mutableStateOf<String?>(null) }
     var showTrackRecord by rememberSaveable { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
-    var showNotifications by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf<Sort?>(null) }
     // Held here so each list keeps its place while a stock is open.
@@ -77,7 +80,7 @@ fun StockAiUi(
             openSymbol = null
             showTrackRecord = false
             showFilters = false
-            showNotifications = false
+            showSettings = false
             onTabOpened()
         }
     }
@@ -92,7 +95,7 @@ fun StockAiUi(
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.followQuotes() } }
-    LaunchedEffect(tab, openSymbol, showTrackRecord) {
+    LaunchedEffect(tab, openSymbol, showTrackRecord, showSettings) {
         val list = when (tab) {
             Tab.PICKS -> picksList
             Tab.ALL -> allList
@@ -100,7 +103,7 @@ fun StockAiUi(
         }
         when {
             openSymbol != null -> viewModel.setOnScreen(listOfNotNull(openSymbol))
-            showTrackRecord -> viewModel.setOnScreen(emptyList())
+            showTrackRecord || showSettings -> viewModel.setOnScreen(emptyList())
             // Rows are keyed by symbol; headings have other keys.
             else -> snapshotFlow { list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
                 .collect(viewModel::setOnScreen)
@@ -124,6 +127,20 @@ fun StockAiUi(
         return
     }
 
+    if (showSettings) {
+        BackHandler { showSettings = false }
+        SettingsScreen(
+            settings = settings,
+            actions = settingsActions,
+            state = state,
+            onNotifications = viewModel::setNotifications,
+            onSizing = viewModel::setSizing,
+            onRestored = viewModel::reloadPreferences,
+            onBack = { showSettings = false },
+        )
+        return
+    }
+
     val trackRecord = state.trackRecord
     if (showTrackRecord && trackRecord != null) {
         BackHandler { showTrackRecord = false }
@@ -142,6 +159,13 @@ fun StockAiUi(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (settings.name != null || settings.photo != null) {
+                        IconButton(onClick = { showSettings = true }) {
+                            Avatar(settings.name, settings.photo, 32.dp, description = "Profile and settings")
+                        }
+                    }
+                },
                 title = {
                     Column {
                         Text(tab.title)
@@ -157,18 +181,13 @@ fun StockAiUi(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showNotifications = true }) {
-                        Icon(
-                            painterResource(R.drawable.ic_notifications),
-                            contentDescription = "Notifications",
-                            tint = if (state.notifications.any) MaterialTheme.colorScheme.primary
-                            else LocalContentColor.current,
-                        )
-                    }
                     if (tab == Tab.PICKS && rankings != null) {
                         IconButton(onClick = { showFilters = true }) {
                             Icon(painterResource(R.drawable.ic_tune), contentDescription = "Filters")
                         }
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = "Settings")
                     }
                 },
             )
@@ -218,14 +237,6 @@ fun StockAiUi(
         }
     }
 
-    if (showNotifications) {
-        NotificationSheet(
-            settings = state.notifications,
-            topPicks = state.filters.show,
-            onChange = viewModel::setNotifications,
-            onDismiss = { showNotifications = false },
-        )
-    }
     if (showFilters) {
         FilterSheet(
             filters = state.filters,
