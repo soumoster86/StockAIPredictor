@@ -164,6 +164,13 @@ class ScreenerViewModel(app: Application) : AndroidViewModel(app) {
         RankingsWorker.sync(getApplication(), settings.any)
     }
 
+    /** A backup was restored: take everything from the saved settings again. */
+    fun reloadPreferences() {
+        _state.update { it.copy(watchlist = preferences.watchlist, sizing = preferences.sizing) }
+        setFilters(preferences.filters)
+        setNotifications(preferences.notifications)
+    }
+
     fun setOnScreen(symbols: List<String>) {
         onScreen.value = symbols
     }

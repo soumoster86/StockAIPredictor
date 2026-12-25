@@ -38,6 +38,13 @@ fun notifyNewPicks(context: Context, picks: List<Stock>) {
     )
 }
 
+fun notifyTest(context: Context) = post(
+    context, Channel.PICKS,
+    title = "Notifications are working",
+    summary = "New top picks will look like this.",
+    lines = listOf("New top picks will look like this."),
+)
+
 fun notifyWatchlist(context: Context, changes: List<WatchlistChange>) {
     if (changes.isEmpty()) return
     val lines = changes.map(WatchlistChange::describe)

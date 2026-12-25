@@ -17,7 +17,11 @@ server of its own and no login: it downloads `rankings_latest.csv`, `rankings_me
   stock is or isn't shortlisted.
 - **Trade plan:** where to buy, stop and take profit, on each stock's page, and how many shares keep
   the loss within the risk you choose. Your capital and risk are saved on the phone.
-- **Notifications:** optional, off until you tap the bell. One for new top picks, one for
+- **App lock:** optional. Asks for your fingerprint or phone PIN when you open the app or come back
+  to it, and hides it from screenshots and the recent apps view.
+- **Settings:** profile, light or dark theme, app lock, notifications, trading capital, backup and
+  restore, storage and privacy. The cards follow ExpensePocket's settings page.
+- **Notifications:** optional, off until you turn them on in Settings. One for new top picks, one for
   starred stocks that join or leave the shortlist or move 5% or more in a day.
 - **Offline:** the last downloaded rankings stay available. A banner says when they are out
   of date or GitHub can't be reached.
@@ -50,6 +54,9 @@ Play, create your own signing key and change `signingConfig` in `app/build.gradl
 
 ## Things to know
 
+- **App lock keeps people out of the app, it doesn't encrypt anything.** Its state is in
+  `data/AppLock.kt` and the prompt in `ui/LockScreen.kt`. The setting is left out of backups and
+  Google's backup, so a new phone never starts locked. Notifications still name stocks.
 - **The GitHub repo must stay public.** If it becomes private, host the files elsewhere and
   change `RANKINGS_URL` in `app/build.gradle.kts`. Never put a GitHub token in the app.
 - **Two pieces of logic exist twice:** `rank_buy_candidates` in `model.py` and `data/Screener.kt`,

@@ -11,8 +11,8 @@ android {
         applicationId = "com.soumoster.stockai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.7.0"
+        versionCode = 9
+        versionName = "1.8.0"
 
         // Folder holding rankings_latest.csv and rankings_meta.json. Must be publicly readable.
         buildConfigField(
@@ -55,6 +55,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }
