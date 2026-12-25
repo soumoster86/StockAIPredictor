@@ -41,7 +41,7 @@ private const val MAX_CAPITAL_DIGITS = 10
 
 /** Where to buy, give up and take profit, and how many shares that allows. */
 @Composable
-fun TradePlanSection(stock: Stock, sizing: Sizing, onSizing: (Sizing) -> Unit) {
+fun TradePlanSection(stock: Stock, livePrice: Double?, sizing: Sizing, onSizing: (Sizing) -> Unit) {
     val plan = stock.plan
     Section("Trade plan")
     if (plan == null) {
@@ -61,7 +61,9 @@ fun TradePlanSection(stock: Stock, sizing: Sizing, onSizing: (Sizing) -> Unit) {
         Modifier.fillMaxWidth().padding(vertical = 12.dp),
     )
     Note(planBasis(plan))
-    Note("If the stock opens below the stop or above the target, this plan no longer holds.")
+    val broken = brokenPlan(plan, livePrice)
+    if (broken != null) Note(broken, Amber)
+    else Note("If the stock opens below the stop or above the target, this plan no longer holds.")
 
     Section("Position size")
     SizingInputs(sizing, onSizing)
@@ -162,6 +164,14 @@ private fun TileRow(first: @Composable (Modifier) -> Unit, second: @Composable (
         first(Modifier.weight(1f).fillMaxHeight())
         second(Modifier.weight(1f).fillMaxHeight())
     }
+}
+
+/** Says so when the latest price has already passed the stop or the target. */
+internal fun brokenPlan(plan: TradePlan, livePrice: Double?): String? = when {
+    livePrice == null -> null
+    livePrice <= plan.stop -> "The price is already at or below the stop, so this plan no longer holds."
+    livePrice >= plan.target -> "The price has already reached the target, so this plan no longer holds."
+    else -> null
 }
 
 internal fun planBasis(plan: TradePlan): String {

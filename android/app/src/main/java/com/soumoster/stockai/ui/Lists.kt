@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.soumoster.stockai.LoadError
 import com.soumoster.stockai.R
+import com.soumoster.stockai.data.Quote
 import com.soumoster.stockai.data.Rankings
 import com.soumoster.stockai.data.Screen
 import com.soumoster.stockai.data.Stock
@@ -88,6 +89,7 @@ fun changeColor(change: Double?): Color = when {
 @Composable
 fun TopPicks(
     screen: Screen,
+    quotes: Map<String, Quote>,
     trackRecord: TrackRecord?,
     listState: LazyListState,
     onOpen: (String) -> Unit,
@@ -122,7 +124,7 @@ fun TopPicks(
             }
         }
         itemsIndexed(shown, key = { _, s -> s.symbol }) { i, stock ->
-            StockRow(stock, rank = i + 1, onClick = { onOpen(stock.symbol) })
+            StockRow(stock, quotes[stock.symbol], rank = i + 1, onClick = { onOpen(stock.symbol) })
         }
         item {
             Text(
@@ -143,6 +145,7 @@ fun TopPicks(
 @Composable
 fun AllStocks(
     rankings: Rankings,
+    quotes: Map<String, Quote>,
     query: String,
     onQuery: (String) -> Unit,
     sort: Sort,
@@ -206,7 +209,7 @@ fun AllStocks(
             )
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(results, key = { it.symbol }) { stock ->
-                    StockRow(stock, rank = null, onClick = { onOpen(stock.symbol) })
+                    StockRow(stock, quotes[stock.symbol], rank = null, onClick = { onOpen(stock.symbol) })
                 }
             }
         }
@@ -216,6 +219,7 @@ fun AllStocks(
 @Composable
 fun Watchlist(
     rankings: Rankings,
+    quotes: Map<String, Quote>,
     watchlist: Set<String>,
     listState: LazyListState,
     onOpen: (String) -> Unit,
@@ -241,7 +245,7 @@ fun Watchlist(
             }
         }
         items(scored, key = { it.symbol }) { stock ->
-            StockRow(stock, rank = null, onClick = { onOpen(stock.symbol) })
+            StockRow(stock, quotes[stock.symbol], rank = null, onClick = { onOpen(stock.symbol) })
         }
         items(missing, key = { it }) { symbol ->
             Row(
@@ -263,7 +267,7 @@ fun Watchlist(
 }
 
 @Composable
-private fun StockRow(stock: Stock, rank: Int?, onClick: () -> Unit) {
+private fun StockRow(stock: Stock, quote: Quote?, rank: Int?, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.clickable(onClick = onClick)) {
         Row(
@@ -300,7 +304,7 @@ private fun StockRow(stock: Stock, rank: Int?, onClick: () -> Unit) {
                         )
                         if (stock.sellFlag) SellBadge()
                     }
-                    Text(stock.money(stock.price), style = MaterialTheme.typography.titleMedium.tabular)
+                    Text(stock.money(quote?.price ?: stock.price), style = MaterialTheme.typography.titleMedium.tabular)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -311,7 +315,7 @@ private fun StockRow(stock: Stock, rank: Int?, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
-                    ChangePill(stock.dayChange)
+                    ChangePill(if (quote != null) quote.change else stock.dayChange)
                 }
                 // Wraps between the two figures, never inside one, at large font sizes.
                 FlowRow(

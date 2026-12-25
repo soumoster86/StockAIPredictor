@@ -72,6 +72,12 @@ data class Rankings(val meta: RankingsMeta, val stocks: List<Stock>) {
 
     fun find(symbol: String): Stock? = bySymbol[symbol]
 
+    /** The session the scores are based on. Older files don't say, so assume the day they were made. */
+    val session: LocalDate = meta.pricesThrough ?: meta.generatedAt.atZone(IndiaTime).toLocalDate()
+
+    /** [quote] unless the rankings already know of a later session. */
+    fun current(quote: Quote?): Quote? = quote?.takeIf { it.day >= session }
+
     /** Share of scored stocks with a lower probability than [stock], 0–1. */
     fun shareBelow(stock: Stock): Double? {
         val p = stock.probability ?: return null

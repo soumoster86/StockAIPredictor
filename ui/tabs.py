@@ -1385,8 +1385,9 @@ def render_plan_tab(ctx):
         st.caption(
             f"Formula: ({currency}{capital:,.0f} × {risk_pct:.2f}%) ÷ "
             f"({currency}{plan['entry']:,.2f} − {currency}{plan['stop']:,.2f}) "
-            f"= {ps['shares']:,} shares. If the stop is hit you lose "
-            f"{currency}{ps['actual_risk']:,.0f} — and no more."
+            f"= {ps['shares']:,} shares. Selling at the stop loses "
+            f"{currency}{ps['actual_risk']:,.0f} before costs. If the price gaps below the stop, "
+            "you can lose more."
         )
 
 

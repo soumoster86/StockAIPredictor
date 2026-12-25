@@ -23,13 +23,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.soumoster.stockai.R
 import com.soumoster.stockai.ScreenerViewModel
@@ -80,10 +85,33 @@ fun StockAiUi(
     val rankings = state.rankings
     val screen = state.screen
     val open = openSymbol?.let { rankings?.find(it) }
+    // Prices older than the rankings would be a step back, so they are left out.
+    val quotes = remember(rankings, state.quotes) {
+        state.quotes.filterValues { rankings?.current(it) != null }
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.followQuotes() } }
+    LaunchedEffect(tab, openSymbol, showTrackRecord) {
+        val list = when (tab) {
+            Tab.PICKS -> picksList
+            Tab.ALL -> allList
+            Tab.WATCHLIST -> watchList
+        }
+        when {
+            openSymbol != null -> viewModel.setOnScreen(listOfNotNull(openSymbol))
+            showTrackRecord -> viewModel.setOnScreen(emptyList())
+            // Rows are keyed by symbol; headings have other keys.
+            else -> snapshotFlow { list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String } }
+                .collect(viewModel::setOnScreen)
+        }
+    }
     if (open != null && rankings != null && screen != null) {
         BackHandler { openSymbol = null }
         StockDetail(
             stock = open,
+            quote = quotes[open.symbol],
+            loadHistory = { viewModel.history(open.symbol, it) },
             rankings = rankings,
             screen = screen,
             filters = state.filters,
@@ -118,8 +146,10 @@ fun StockAiUi(
                     Column {
                         Text(tab.title)
                         if (rankings != null) {
+                            val latest = quotes.values.maxOfOrNull { it.time }
                             Text(
-                                "Updated ${timestamp(rankings.meta.generatedAt)}",
+                                "Ranked ${date(rankings.session)}" +
+                                    (latest?.let { " · Prices ${timestamp(it)}" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -158,7 +188,7 @@ fun StockAiUi(
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = state.loading && rankings != null,
-            onRefresh = viewModel::refresh,
+            onRefresh = viewModel::refreshAll,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when {
@@ -167,7 +197,7 @@ fun StockAiUi(
                     val openStock = { symbol: String -> openSymbol = symbol }
                     when (tab) {
                         Tab.PICKS -> TopPicks(
-                            screen, trackRecord, picksList, openStock,
+                            screen, quotes, trackRecord, picksList, openStock,
                             onOpenTrackRecord = {
                                 trackRecordList.requestScrollToItem(0)
                                 showTrackRecord = true
@@ -175,10 +205,10 @@ fun StockAiUi(
                             onEditFilters = { showFilters = true },
                         )
                         Tab.ALL -> AllStocks(
-                            rankings, query, { query = it }, sort ?: defaultSort(rankings), { sort = it }, allList, openStock,
+                            rankings, quotes, query, { query = it }, sort ?: defaultSort(rankings), { sort = it }, allList, openStock,
                         )
                         Tab.WATCHLIST -> Watchlist(
-                            rankings, state.watchlist, watchList, openStock, viewModel::toggleWatch,
+                            rankings, quotes, state.watchlist, watchList, openStock, viewModel::toggleWatch,
                         )
                     }
                 }

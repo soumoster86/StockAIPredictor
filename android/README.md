@@ -1,7 +1,7 @@
 # StockAI Screener for Android
 
 A native Kotlin app that shows the nightly screener rankings on your phone. It has no
-server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` and
+server of its own and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` and
 `track_record.json` from `rankings/` on the `main` branch on GitHub.
 
 - **Top picks:** the web screener's shortlist, with the same filters and defaults. Stocks with the
@@ -10,6 +10,9 @@ server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` an
   default top 8, whatever filters you set.
 - **All stocks:** search and sort every scored stock.
 - **Watchlist:** starred stocks, saved on the phone.
+- **Prices:** the latest price and day's change of the stocks on screen, from Yahoo Finance, updated
+  every minute while the NSE is open. The time of the price is shown, because it can be delayed.
+- **Price chart:** one day, one month, six months, one year or five years. Drag to read a price.
 - **Stock details:** momentum, probability, Buy Score, risk, support, resistance, liquidity, and why a
   stock is or isn't shortlisted.
 - **Trade plan:** where to buy, stop and take profit, on each stock's page, and how many shares keep
@@ -22,7 +25,7 @@ server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` an
 Figures are drawn as well as written: a ring for momentum, blocks for risk, bars for the model's
 chance and past accuracy, ticks for your filters and lines for price levels and the trade plan.
 
-Not included yet: live prices, full model analysis, price charts and the journal.
+Not included yet: full model analysis and the journal.
 
 ## Build and install
 
@@ -55,6 +58,11 @@ Play, create your own signing key and change `signingConfig` in `app/build.gradl
   two disagree. GitHub runs both sides on every pull request: `tests/test_android_parity.py`
   checks Python against the saved results, and `ScreenerParityTest` and `TradePlanTest` check the
   app. Rankings files without a Momentum column still use the older Buy Score rule.
+- **Scores, lists and trade plans use the last close, not the latest price.** Only the price, day's
+  change and chart are live. The plan says so when the price has already passed its stop or target.
+- **Prices use Yahoo's unofficial chart data,** the same source as the Python side. It needs no key,
+  but it is meant for personal use and can change or refuse requests at any time. The app then
+  shows the last close, and the chart offers to try again.
 - **The stop and target come from the nightly job** (`Stop` and `Target` in `rankings_latest.csv`).
   Files made before it recorded them show a note instead of a plan.
 - **Notifications come from the phone, not a server.** About every three hours Android lets the

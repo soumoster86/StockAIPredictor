@@ -25,7 +25,7 @@ class Update(val previous: Rankings?, val current: Rankings) {
 class RankingsRepository(
     cacheDir: File,
     private val baseUrl: String,
-    private val fetch: (String) -> String = ::httpGet,
+    private val fetch: (String) -> String = { httpGet(it) },
 ) {
     private val csvFile = File(cacheDir, "rankings_latest.csv")
     private val metaFile = File(cacheDir, "rankings_meta.json")
@@ -79,12 +79,13 @@ internal fun replaceFile(target: File, text: String) {
     Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
 }
 
-internal fun httpGet(url: String): String {
+internal fun httpGet(url: String, userAgent: String? = null): String {
     val connection = URL(url).openConnection() as HttpURLConnection
     // Applies to each of the server's addresses in turn. Some networks can't reach all of them,
     // so give up on a dead one quickly.
     connection.connectTimeout = 4_000
     connection.readTimeout = 30_000
+    if (userAgent != null) connection.setRequestProperty("User-Agent", userAgent)
     try {
         val code = connection.responseCode
         if (code != HttpURLConnection.HTTP_OK) throw IOException("Server returned HTTP $code")
