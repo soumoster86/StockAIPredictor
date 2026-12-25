@@ -182,6 +182,18 @@ def score_batch(batch_items, index_close=None, global_bundle=None, price_map=Non
     return rows, failures
 
 
+def session_coverage(last_bars):
+    """(most common last session, share of stocks that have the newest one).
+
+    `last_bars` counts stocks by the date of their latest closing price. A date
+    only a handful of stocks have is ignored as a data glitch."""
+    total = sum(last_bars.values())
+    if not total:
+        return None, 0.0
+    newest = max(day for day, n in last_bars.items() if n >= 0.01 * total)
+    return last_bars.most_common(1)[0][0], last_bars[newest] / total
+
+
 def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
                   pause_s=0.35, on_batch=None):
     """Walk the full list in batches. Returns (df, failures, meta)."""
@@ -192,7 +204,7 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
     index_close = fetch_index()
     bundle = load_screen_model() if global_model_available() else None
     all_rows, fail_map = [], {}
-    last_bars = Counter()   # date of each stock's latest bar
+    last_bars = Counter()   # date of each stock's latest close
     offset = 0
     total = len(items)
     t0 = time.time()
@@ -204,10 +216,11 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
         # Re-slice from full items via offset for correct batch
         batch = items[offset:next_offset]
         price_map = fetch_many([sym for _, sym in batch]) or {}
-        last_bars.update(
-            str(pd.Timestamp(d.index[-1]).date())
-            for d in price_map.values() if d is not None and not d.empty
-        )
+        # Yahoo can list a session before it has the closing price; features skip
+        # such a bar, so it must not count as covered.
+        closes = (d["Close"].last_valid_index() for d in price_map.values()
+                  if d is not None and not d.empty)
+        last_bars.update(str(pd.Timestamp(day).date()) for day in closes if day is not None)
         rows, fails = score_batch(
             batch, index_close=index_close, global_bundle=bundle, price_map=price_map,
         )
@@ -221,6 +234,7 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
             time.sleep(pause_s)
 
     df = sort_rankings(add_momentum_score(pd.DataFrame(all_rows)))
+    prices_through, latest_share = session_coverage(last_bars)
 
     meta = {
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -232,7 +246,8 @@ def scan_universe(stock_items, batch_size=SCAN_BATCH, max_symbols=None,
         "elapsed_s": round(time.time() - t0, 1),
         "source": "precomputed",
         # The trading day most stocks' prices run to — not always the run date.
-        "prices_through": last_bars.most_common(1)[0][0] if last_bars else None,
+        "prices_through": prices_through,
+        "latest_session_share": round(latest_share, 3),
     }
     return df, list(fail_map.items()), meta
 

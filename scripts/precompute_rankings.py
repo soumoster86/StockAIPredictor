@@ -33,6 +33,8 @@ from screener import (  # noqa: E402
 )
 
 MIN_SCORED_SHARE = 0.6
+# Ranking stocks against each other needs them on the same session.
+MIN_LATEST_SHARE = 0.8
 
 
 def _norm_key(k: str) -> str:
@@ -149,6 +151,16 @@ def main():
             msg = (
                 f"Too few scored rows ({meta.get('n_scored')} < {min_ok}). "
                 "Check yfinance rate limits and global_models/ artifacts."
+            )
+            _log_to_supabase(
+                meta, status="failed", error_message=msg,
+                max_symbols=args.max, top_df=df,
+            )
+            sys.exit(msg)
+        if meta["latest_session_share"] < MIN_LATEST_SHARE:
+            msg = (
+                f"Only {meta['latest_session_share']:.0%} of stocks have the latest session's "
+                "closing price on Yahoo. Keeping the published rankings; try again later."
             )
             _log_to_supabase(
                 meta, status="failed", error_message=msg,
