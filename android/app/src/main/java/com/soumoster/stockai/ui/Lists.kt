@@ -273,6 +273,14 @@ private fun StockRow(stock: Stock, rank: Int?, onClick: () -> Unit) {
                         "Chance ${percent(stock.probability)}",
                         "Risk ${decimal(stock.risk)}",
                     ).forEach { Text(it, style = MaterialTheme.typography.bodyMedium.tabular) }
+                    if (stock.sellFlag) {
+                        Text(
+                            "SELL flag",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Loss,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(12.dp))

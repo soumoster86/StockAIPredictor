@@ -29,6 +29,11 @@ data class Stock(
     val buyScore: Double?,
     /** 0–100: how the price trend ranks among liquid stocks. Null in files made before it existed. */
     val momentum: Double?,
+    /**
+     * The screener's one call: the model's 10-day chance is under its exit level.
+     * Older files also say BUY and HOLD; those failed a test and are ignored.
+     */
+    val sellFlag: Boolean,
 ) {
     /** "RELIANCE.NS" → "RELIANCE" */
     val ticker: String get() = symbol.substringBeforeLast('.')
@@ -111,6 +116,7 @@ fun parseRankings(csv: String): List<Stock> {
             priceBand = number("Price Band"),
             buyScore = number("Buy Score"),
             momentum = number("Momentum"),
+            sellFlag = text("Screen") == "SELL",
         )
     }
 }

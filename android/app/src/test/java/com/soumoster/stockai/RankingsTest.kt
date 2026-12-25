@@ -52,4 +52,12 @@ class RankingsTest {
         assertTrue(isStale(tuesday, Instant.parse("2026-12-18T09:00:00Z")))
         assertTrue(isStale(tuesday, Instant.parse("2027-12-18T09:00:00Z")))
     }
+
+    @Test
+    fun onlySellIsReadFromTheScreenColumn() {
+        val csv = "Symbol,Probability Up,Screen\n" +
+            "A.NS,0.40,SELL\nB.NS,0.60,BUY\nC.NS,0.50,HOLD\nD.NS,0.50,-\n"
+        assertEquals(listOf("A.NS"), parseRankings(csv).filter { it.sellFlag }.map { it.symbol })
+        assertEquals(false, parseRankings("Symbol,Probability Up\nA.NS,0.40\n").single().sellFlag)
+    }
 }

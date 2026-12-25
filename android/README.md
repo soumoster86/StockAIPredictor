@@ -4,7 +4,8 @@ A native Kotlin app that shows the nightly screener rankings on your phone. It h
 server and no login: it downloads `rankings_latest.csv`, `rankings_meta.json` and
 `track_record.json` from `rankings/` on the `main` branch on GitHub.
 
-- **Top picks:** the web screener's shortlist, with the same filters and defaults.
+- **Top picks:** the web screener's shortlist, with the same filters and defaults. Stocks with the
+  screener's SELL flag are marked in every list, on their page and in new-pick notifications.
 - **Track record:** how past top picks did against the Nifty 500, after costs. It scores the
   default top 8, whatever filters you set.
 - **All stocks:** search and sort every scored stock.
