@@ -3,6 +3,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from data import FEATURES, market_is_open
+from execution import signal_label
 from ui.help_text import HELP
 from ui.styles import RED
 from ui.theme import (
@@ -21,27 +22,16 @@ def render_header(display_name, symbol, data, predictor, scaler, thresholds,
 
     st.markdown(f"#### {display_name}  ·  `{symbol}`")
 
-    if signal == "BUY":
-        title = f"BUY  ·  {confidence * 100:.1f}% confidence"
-        body = "Model favors a long entry at the latest close."
-    elif signal == "SELL":
-        title = f"SELL / cash  ·  {(1 - confidence) * 100:.1f}% cash bias"
-        body = "Exit longs or stay in cash — not a short recommendation."
-    else:
-        title = f"HOLD  ·  {confidence * 100:.1f}% conviction"
-        body = "Conviction is mixed; no fresh long entry suggested."
-
-    # Single colored banner with INLINE styles (works even if global CSS fails).
-    # The banner's icon bubble + color carry the signal; a duplicate native
-    # st.success/error/warning line above it was visual noise.
-    st.markdown(
-        signal_banner_html(signal, title, body),
-        unsafe_allow_html=True,
+    title = f"Chance of a meaningful rise tomorrow: {confidence * 100:.1f}%"
+    body = (
+        f"{signal_label(signal)} for this stock. Not a buy or sell call: in tests from "
+        "2018 to 2026, following these levels did not beat simply holding for most stocks."
     )
+    st.markdown(signal_banner_html(title, body), unsafe_allow_html=True)
 
     st.caption(
-        f"Long-only · enter above **{entry_thr:.2f}**, exit below **{exit_thr:.2f}** "
-        f"(validation-tuned thresholds)."
+        f"Levels tuned on past data: entry above **{entry_thr:.2f}**, exit below "
+        f"**{exit_thr:.2f}**. The Backtest section shows how they did on this stock."
     )
 
     if hasattr(predictor, "member_probs_last"):
@@ -69,7 +59,7 @@ def render_header(display_name, symbol, data, predictor, scaler, thresholds,
         if market_is_open(symbol):
             st.caption(
                 "🟢 Market open — today's candle is still forming, so it's "
-                "excluded. Signals use the last completed close."
+                "excluded. The model uses the last completed close."
             )
 
     with c2:

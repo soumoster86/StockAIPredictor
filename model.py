@@ -485,14 +485,18 @@ def tune_thresholds(probs, returns, cost=TRANSACTION_COST):
     return best
 
 
-def rating_from_prob(prob):
-    if prob > 0.80:
-        return "Strong Buy"
-    if prob >= 0.65:
-        return "Buy"
-    if prob >= 0.45:
-        return "Neutral"
-    return "Sell"
+def screen_flag(probability, exit_=DEFAULT_THRESHOLDS[1]):
+    """The one screener call that passed the same test: stocks under the exit
+    level went on to trail the average stock by more than a round trip costs.
+    Its BUY and HOLD calls did not, so there are none."""
+    return "SELL" if probability < exit_ else "-"
+
+
+def clean_screen(df):
+    """Rankings saved before the test still carry BUY and HOLD; drop them."""
+    if df is None or "Screen" not in df.columns:
+        return df
+    return df.assign(Screen=df["Screen"].where(df["Screen"] == "SELL", "-"))
 
 
 def compute_risk_score(data):
@@ -668,7 +672,6 @@ def multi_horizon_forecast(data, model_type="Neural Network"):
         rows.append({
             'Horizon': f"{h} Day" if h == 1 else f"{h} Days",
             'Probability Up': prob,
-            'Rating': rating_from_prob(prob),
             'Test Accuracy': cm['accuracy'],
             'Baseline': cm['baseline_accuracy'],
         })
@@ -1092,12 +1095,9 @@ def make_fast_predictor():
 
 
 def _scan_result(prob, cm, model_name, thresholds=DEFAULT_THRESHOLDS, source="per-stock"):
-    entry, exit_ = thresholds
-    signal = "BUY" if prob > entry else "SELL" if prob < exit_ else "HOLD"
     return {
         'probability': float(prob),
-        'signal': signal,
-        'rating': rating_from_prob(prob),
+        'signal': screen_flag(prob, thresholds[1]),
         'accuracy': cm['accuracy'],
         'baseline': cm['baseline_accuracy'],
         'model': model_name,
@@ -1218,8 +1218,8 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
     By default the shortlist is the top `top_pct` of the scored, liquid
     universe by Momentum, strongest first. Tables saved before momentum
     existed use the rule of their time: top `top_pct` by probability, sorted
-    by Buy Score. With `top_pct=None`, entry is absolute (Screen == BUY and
-    probability ≥ `min_prob`), sorted by Buy Score. `require_edge` (accuracy ≥ majority
+    by Buy Score. With `top_pct=None`, entry is absolute (probability ≥
+    `min_prob`), sorted by Buy Score. `require_edge` (accuracy ≥ majority
     baseline) is off by default: with a ~40% base rate the always-"no"
     baseline scores ~60% and the filter rejects nearly everything.
     Tradability filters apply when their columns are present (older
@@ -1258,7 +1258,7 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
         cut = float(pool[entry].quantile(1.0 - float(top_pct)))
         buys = df[df[entry] >= cut].copy()
     else:
-        buys = df[df["Screen"] == "BUY"].copy() if "Screen" in df.columns else df.copy()
+        buys = df.copy()
         if "Probability Up" in buys.columns:
             buys = buys[buys["Probability Up"] >= float(min_prob)]
     if buys.empty:
@@ -1292,7 +1292,7 @@ def rank_buy_candidates(scan_df, min_prob=0.55, max_risk=8.0,
 def quick_scan(data, thresholds=DEFAULT_THRESHOLDS):
     """One-stock quick screen: train a fast tree model (80/20 chronological
     split, scaler fit on train only), report the latest probability-up,
-    signal at default thresholds, and honest out-of-sample accuracy vs
+    the SELL flag, and honest out-of-sample accuracy vs
     baseline. Returns None when there's too little history.
 
     This is a SCREEN, not the full analysis: default thresholds, no
@@ -1606,7 +1606,6 @@ def multi_horizon_global(data, directory=GLOBAL_MODEL_DIR):
         rows[h] = {
             'Horizon': f"{h} Day" if h == 1 else f"{h} Days",
             'Probability Up': float(prob),
-            'Rating': rating_from_prob(prob),
             'Test Accuracy': cm['accuracy'],
             'Baseline': cm['baseline_accuracy'],
         }

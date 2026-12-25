@@ -37,6 +37,20 @@ DP_CHARGE_INR = 15.93        # depository charge per scrip per sell day (incl. G
 # Non-Indian tickers: venue costs unknown, so charge a flat conservative fee.
 GENERIC_FEE_PER_SIDE = 0.0005
 
+# How the stock page's model reading is worded. The stored values stay BUY / HOLD /
+# SELL (the backtest and journal are built on them), but in a 2018-2026 test,
+# following them did not beat holding for most stocks, so they are not shown.
+SIGNAL_LABELS = {
+    "BUY": "Above entry level",
+    "HOLD": "Between levels",
+    "SELL": "Below exit level",
+}
+
+
+def signal_label(signal):
+    return SIGNAL_LABELS.get(signal, signal)
+
+
 DEFAULT_NOTIONAL = 100_000   # ₹ per trade — sets the DP charge share and impact
 
 # Idle cash isn't idle: it can sit in a liquid fund / T-bills. Days out of

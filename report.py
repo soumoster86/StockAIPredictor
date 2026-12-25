@@ -14,6 +14,8 @@ from typing import Any
 
 import pandas as pd
 
+from execution import signal_label
+
 # Soft dependency for PDF
 try:
     from reportlab.lib import colors
@@ -92,7 +94,7 @@ def build_report_dict(
         "generated_at": _utc_now(),
         "name": display_name,
         "symbol": symbol,
-        "signal": signal,
+        "signal": signal_label(signal),
         "probability_up": confidence,
         "model_type": "Global (pooled)" if use_global else model_type,
         "entry_threshold": entry,
@@ -189,11 +191,11 @@ def report_to_pdf_bytes(report: dict) -> bytes:
     story.append(HRFlowable(width="100%", thickness=0.5, color=colors.grey))
 
     # Signal block
-    story.append(Paragraph("Signal", h2))
+    story.append(Paragraph("Model reading", h2))
     sig = _safe(report.get("signal"))
     prob = _safe(report.get("probability_up"), "pct1")
     rows = [
-        ["Signal", sig],
+        ["Reading", sig],
         ["Probability (meaningful up, 1d)", prob],
         ["Model", _safe(report.get("model_type"))],
         ["Source", _safe(report.get("source"))],
@@ -237,7 +239,8 @@ def report_to_pdf_bytes(report: dict) -> bytes:
     story.append(Spacer(1, 6))
     story.append(Paragraph(_safe(report.get("disclaimer")), small))
     story.append(Paragraph(
-        "Long-only tool. SELL means exit to cash / avoid fresh longs — not a short recommendation.",
+        "Not a buy or sell call: in tests from 2018 to 2026, following the entry and exit levels "
+        "did not beat simply holding for most stocks.",
         small,
     ))
 

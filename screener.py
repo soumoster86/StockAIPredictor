@@ -44,7 +44,7 @@ PORTFOLIO_TRADES = "portfolio_trades.csv"
 DEFAULT_MAX_AGE_HOURS = 48
 
 RESULT_COLUMNS = [
-    "Name", "Symbol", "Price", "Day", "Screen", "Probability Up", "Rating",
+    "Name", "Symbol", "Price", "Day", "Screen", "Probability Up",
     "Test Acc", "Baseline", "Model", "Risk", "Reward Risk",
     "To Support", "To Resistance", "Traded Value", "Price Band", "Buy Score",
     "Momentum", "Momentum 12m", "Momentum 6m",
@@ -162,7 +162,6 @@ def score_batch(batch_items, index_close=None, global_bundle=None, price_map=Non
                 "Name": name, "Symbol": sym,
                 "Price": price, "Day": price / prev - 1,
                 "Screen": scan["signal"], "Probability Up": prob,
-                "Rating": scan["rating"],
                 "Test Acc": scan["accuracy"], "Baseline": scan["baseline"],
                 "Model": scan.get("model", ""),
                 "Risk": r["score"],

@@ -1,5 +1,5 @@
 # =============================
-# alerts.py — Telegram / email alerts for top BUY screens
+# alerts.py — Telegram / email alerts for top shortlist picks
 # =============================
 """Optional alerts when names enter the screener shortlist.
 
@@ -152,7 +152,7 @@ def select_alert_candidates(
 
 def _format_message(picks: pd.DataFrame, asof: str | None = None) -> str:
     lines = [
-        "AI Stock Predictor — BUY screen alerts",
+        "AI Stock Predictor — new shortlist picks",
         f"As of: {asof or datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
         f"Candidates: {len(picks)}",
         "",
@@ -163,11 +163,12 @@ def _format_message(picks: pd.DataFrame, asof: str | None = None) -> str:
             f"{ranking_column(picks).lower()}={float(row.get(ranking_column(picks), 0)):.0f}  "
             f"p={float(row.get('Probability Up', 0)) * 100:.0f}%  "
             f"risk={row.get('Risk', '—')}"
+            + ("  SELL flag" if row.get("Screen") == "SELL" else "")
         )
         if row.get("Name"):
             lines.append(f"    {row.get('Name')}")
     lines.append("")
-    lines.append("Screen only — not investment advice. Open the app for full Signal.")
+    lines.append("Screen only — not investment advice.")
     return "\n".join(lines)
 
 
@@ -302,7 +303,7 @@ def run_alerts(
                 password=cfg["smtp_password"],
                 to_addr=cfg["email_to"],
                 from_addr=cfg["email_from"] or cfg["smtp_user"],
-                subject=f"[StockAI] {len(new_picks)} BUY screen alert(s)",
+                subject=f"[StockAI] {len(new_picks)} new shortlist pick(s)",
                 body=msg,
             )
         except Exception as e:

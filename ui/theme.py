@@ -441,17 +441,11 @@ def footer_bar(
     )
 
 
-def signal_banner_html(signal: str, title: str, body: str) -> str:
-    """Self-contained colored banner with an icon bubble (inline styles only)."""
-    if signal == "BUY":
-        bg, border, fg = ACCENT_SOFT, "rgba(54,179,126,0.45)", ACCENT
-        glow, icon = "rgba(54,179,126,0.12)", "▲"
-    elif signal == "SELL":
-        bg, border, fg = RED_SOFT, "rgba(240,113,120,0.45)", RED
-        glow, icon = "rgba(240,113,120,0.12)", "▼"
-    else:
-        bg, border, fg = AMBER_SOFT, "rgba(230,180,80,0.45)", AMBER
-        glow, icon = "rgba(230,180,80,0.10)", "◆"
+def signal_banner_html(title: str, body: str) -> str:
+    """Self-contained banner with an icon bubble (inline styles only). Neutral on
+    purpose: it reports a number, it does not tell anyone to buy or sell."""
+    bg, border, fg = "rgba(108,182,255,0.12)", "rgba(108,182,255,0.35)", BLUE
+    glow, icon = "rgba(108,182,255,0.08)", "%"
     t = html_lib.escape(title)
     b = html_lib.escape(body)
     return f"""
@@ -505,6 +499,7 @@ def pick_card_html(
     risk_s: str,
     rr_s: str,
     sector: str | None = None,
+    sell: bool = False,
 ) -> str:
     """Rich top-pick card for the screener shortlist (inline styles only)."""
     sym = html_lib.escape(str(symbol))
@@ -537,17 +532,17 @@ def pick_card_html(
             f'background:rgba(255,255,255,0.04);border:1px solid {BORDER};">{sec}</span>'
         )
 
-    # Always-visible disclaimer: screen shortlist ≠ full analysis Signal
+    sell_chip = ""
+    if sell:
+        sell_chip = (
+            f'<span style="display:inline-flex;align-items:center;padding:0.28rem 0.65rem;'
+            f'border-radius:999px;font-size:0.7rem;font-weight:750;background:{RED_SOFT};'
+            f'color:{RED};border:1px solid rgba(240,113,120,0.45);">SELL flag</span>'
+            f'<span style="font-size:0.7rem;color:{TEXT_DIM};">10-day chance under 45%</span>'
+        )
     screen_chip = (
         f'<div style="margin-top:0.7rem;display:flex;flex-wrap:wrap;gap:0.35rem;'
-        f'align-items:center;">'
-        f'<span style="display:inline-flex;align-items:center;gap:0.3rem;'
-        f'padding:0.28rem 0.65rem;border-radius:999px;font-size:0.7rem;font-weight:750;'
-        f'letter-spacing:0.02em;background:rgba(230,180,80,0.16);color:{AMBER};'
-        f'border:1px solid rgba(230,180,80,0.45);">Screen ≠ full Signal</span>'
-        f'<span style="font-size:0.7rem;color:{TEXT_DIM};">Open analysis for the real call</span>'
-        f'{sector_chip}'
-        f"</div>"
+        f'align-items:center;">{sell_chip}{sector_chip}</div>'
     )
 
     return f"""

@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from execution import cost_profile_for, session_opens, simulate_bracket
+from execution import cost_profile_for, session_opens, signal_label, simulate_bracket
 
 ROOT = Path(__file__).parent
 JOURNAL_DIR = ROOT / "journals"
@@ -165,7 +165,7 @@ def entry_label(row) -> str:
     """Human-readable label for delete UI multiselect."""
     return (
         f"{row.get('signal_date', '')} · {row.get('symbol', '')} · "
-        f"{row.get('signal', '')} · {row.get('model_type', '')}"
+        f"{signal_label(row.get('signal', ''))} · {row.get('model_type', '')}"
     )
 
 

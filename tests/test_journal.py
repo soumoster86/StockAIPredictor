@@ -62,7 +62,7 @@ def test_entry_label_includes_symbol_and_date():
     lab = entry_label(REC)
     assert "TEST.NS" in lab
     assert "2026-05-01" in lab
-    assert "BUY" in lab
+    assert "Above entry level" in lab
 
 
 def test_safe_username_and_per_user_paths(tmp_path, monkeypatch):

@@ -22,11 +22,7 @@ def style_map(styler, func, subset):
 
 
 def color_signal(v):
-    return {
-        "BUY": f"color: {GREEN}; font-weight: 700",
-        "SELL": f"color: {RED}; font-weight: 700",
-        "HOLD": f"color: {AMBER}; font-weight: 600",
-    }.get(v, "")
+    return f"color: {RED}; font-weight: 700" if v == "SELL" else ""
 
 
 def color_status(v):

@@ -3,16 +3,18 @@ import numpy as np
 import pandas as pd
 
 from data import FEATURES, add_features
+from execution import signal_label
 from model import (
     build_positions,
     calibration_metrics,
+    clean_screen,
     compute_risk_score,
     compute_trade_plan,
     find_support_resistance,
     performance_stats,
     position_size,
     predict,
-    rating_from_prob,
+    screen_flag,
     tune_thresholds,
 )
 
@@ -40,11 +42,16 @@ def test_tune_thresholds_finds_planted_edge():
     assert entry >= 0.6
 
 
-def test_rating_bands():
-    cases = [(0.85, "Strong Buy"), (0.80, "Buy"), (0.65, "Buy"),
-             (0.60, "Neutral"), (0.45, "Neutral"), (0.40, "Sell")]
-    for p, want in cases:
-        assert rating_from_prob(p) == want, p
+def test_screener_keeps_only_the_sell_call():
+    assert [screen_flag(p) for p in (0.20, 0.44, 0.45, 0.55, 0.90)] == ["SELL", "SELL", "-", "-", "-"]
+    old = pd.DataFrame({"Screen": ["BUY", "HOLD", "SELL", None]})
+    assert list(clean_screen(old)["Screen"]) == ["-", "-", "SELL", "-"]
+    assert clean_screen(None) is None
+
+
+def test_stock_page_reading_is_not_worded_as_a_call():
+    for value in ("BUY", "HOLD", "SELL"):
+        assert value not in signal_label(value).upper().split()
 
 
 def test_predict_signal_uses_tuned_thresholds_not_rating_bands():
@@ -223,7 +230,7 @@ def test_quick_scan_global_uses_frozen_weights():
     assert scan["source"] == "global"
     assert scan["model"] == "Global"
     assert 0.0 <= scan["probability"] <= 1.0
-    assert scan["signal"] in ("BUY", "SELL", "HOLD")
+    assert scan["signal"] in ("SELL", "-")
 
 
 def test_predict_with_global_sets_honest_oos_note():
