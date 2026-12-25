@@ -33,7 +33,8 @@ fun notifyNewPicks(context: Context, picks: List<Stock>) {
         title = if (picks.size == 1) "New top pick: ${picks[0].ticker}" else "${picks.size} new top picks",
         summary = picks.joinToString { it.ticker },
         lines = picks.map { "${it.ticker}: ${it.money(it.price)}, " +
-            (it.momentum?.let { m -> "momentum ${decimal(m, 0)}" } ?: "${percent(it.probability)} chance") },
+            (it.momentum?.let { m -> "momentum ${decimal(m, 0)}" } ?: "${percent(it.probability)} chance") +
+            (if (it.sellFlag) ", SELL flag" else "") },
     )
 }
 

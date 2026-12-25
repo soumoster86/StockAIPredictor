@@ -86,6 +86,23 @@ fun StockDetail(
                 color = muted,
             )
 
+            if (stock.sellFlag) {
+                Text(
+                    "SELL flag",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Loss,
+                    modifier = Modifier.padding(top = 20.dp),
+                )
+                Text(
+                    "The model's 10-day chance of a meaningful rise is low. In tests from 2018 to 2026, " +
+                        "stocks flagged like this trailed the average actively traded stock by about 1.2% over " +
+                        "the next 10 trading days. A reason to avoid or review it, not to short it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = muted,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+
             if (stock.momentum != null) {
                 Section("Price trend")
                 Fact(
