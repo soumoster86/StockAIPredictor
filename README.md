@@ -5,7 +5,7 @@ designed primarily for NSE stocks, but it can analyze any ticker supported by
 Yahoo Finance.
 
 The app predicts the probability of a meaningful future up move, turns that
-probability into a long-only trading signal, validates the signal with
+probability into a long-only entry and exit rule, tests that rule with
 backtests and walk-forward testing, and helps the user plan position size,
 stop loss, target, and risk.
 
@@ -20,7 +20,7 @@ stop loss, target, and risk.
 
 - [Features](#features)
 - [What the App Predicts](#what-the-app-predicts)
-- [Signal vs Scanner Screen Call](#signal-vs-scanner-screen-call)
+- [What happened to BUY, HOLD and SELL](#what-happened-to-buy-hold-and-sell)
 - [How the Model Works](#how-the-model-works)
 - [Project Structure](#project-structure)
 - [Tech Stack](#tech-stack)
@@ -65,16 +65,13 @@ The app supports multiple model types:
 All model types use the same feature pipeline, chronological train-validation-
 test split, threshold tuning, backtesting, and explainability flow.
 
-### Signal Generation
+### Model reading
 
-The main stock header shows one full-analysis signal:
-
-- `BUY`: model probability is above the tuned entry threshold.
-- `HOLD`: model probability is between the tuned entry and exit thresholds.
-- `SELL`: model probability is below the tuned exit threshold.
-
-This is a long-only signal. `SELL` means exit to cash or avoid a fresh long
-entry. It does not mean short sell.
+The stock page shows the model's chance of a meaningful rise tomorrow, and where
+it sits against two levels tuned for that stock: **above the entry level**,
+**between levels**, or **below the exit level**. It is not a buy or sell call
+(see [below](#what-happened-to-buy-hold-and-sell)). The backtest and the journal
+use the levels as a long-only rule.
 
 ### Scanner
 
@@ -118,8 +115,8 @@ Read these with care:
   test.
 
 
-The scanner output is labelled as a `Screen Call`, not the final trading
-signal. Open the stock for the full model signal before making any decision.
+The `Screen` column shows **SELL** or nothing: the stock's 10-day probability is
+under 45%. It is a reason to avoid or review a stock, not to short it.
 
 ### Risk and Trade Planning
 
@@ -133,8 +130,9 @@ signal. Open the stock for the full model signal before making any decision.
 
 - Out-of-sample accuracy compared with a baseline.
 - Backtest vs buy-and-hold, with realistic execution (see below).
-- **Plan backtest**: trades exactly what the Plan tab recommends — on each
-  BUY signal, that day's ATR/structure stop and target, filled at the next
+- **Plan backtest**: trades exactly what the Plan tab recommends — each time the
+  probability is above the entry level, that day's ATR/structure stop and target,
+  filled at the next
   open, exited at stop, target, or after 20 trading days.
 - **Live track record** (Screener → *Track record*, and in the Android app): what
   happened after each published top 8 since October 2026. Buy at the next open, sell at
@@ -177,12 +175,12 @@ same execution rules (`execution.py`):
 
 ### Journal
 
-- Log the app's signal and trade plan (**per authenticated user**).
+- Log the app's model reading and trade plan (**per authenticated user**).
 - Storage backends:
   - **local** (default): `journals/<user>.csv` — fine locally; ephemeral on Cloud
   - **supabase**: cloud Postgres via secrets — survives redeploys
     (`scripts/supabase_journal.sql` + `[journal]` secrets; see DEPLOYMENT.md)
-- Later resolve logged BUY plans against real price action, filled like a real
+- Later resolve plans logged above the entry level against real price action, filled like a real
   order: entry at the next open, a gap through the stop or target exits at the
   open (not the level), no exit while locked at the lower circuit, and no fill
   if the next session is locked at the upper circuit or opens past a level.
@@ -192,10 +190,10 @@ same execution rules (`execution.py`):
 
 ### Reports and alerts
 
-- **One-click report** (Prediction tab): download CSV or PDF of signal, risk,
+- **One-click report** (Prediction tab): download CSV or PDF of the model reading, risk,
   trade plan, and hold-out metrics for the selected stock (`report.py`).
-- **Alerts** (Screener tab): optional Telegram and/or email when top BUY screens
-  clear your filters. Configure `[alerts]` in Streamlit secrets (see
+- **Alerts** (Screener tab): optional Telegram and/or email when new picks reach
+  the shortlist. Configure `[alerts]` in Streamlit secrets (see
   DEPLOYMENT.md). De-dupes per rankings snapshot so the same names are not
   re-alerted.
 
@@ -228,46 +226,38 @@ What is the probability of a meaningful up move?
 
 ---
 
-## Signal vs Scanner Screen Call
+## What happened to BUY, HOLD and SELL
 
-This distinction is important.
+The app used to show these calls. They were tested in December 2026 on about
+2,080 NSE stocks, 2018 to 2026, with models refitted on earlier data only, fills
+at the next open and estimated costs. The pass marks were set before testing, and
+each had to hold in both 2018–2022 and 2023–2026.
 
-### Full Signal
+**Screener (10-day model): lead over the average actively traded stock on the
+same days, per 10 trading days after costs**
 
-The signal at the top of the app is the full analysis signal for the selected
-stock. It uses:
+| Stocks marked | 2018–2022 | 2023–2026 | Verdict |
+|---|---|---|---|
+| BUY | −0.45% | −2.68% | Failed: did worse than the average stock. Removed. |
+| SELL | −1.44% | −0.89% | Passed: trailed by more than a round trip costs (0.73% and 0.65%). Kept. |
+| HOLD | +0.08% | +0.04% | Says nothing useful. Removed. |
 
-- The selected model type from the sidebar.
-- The full feature set.
-- Per-stock validation-based threshold tuning.
-- Optional probability calibration.
-- The latest available data for the selected ticker.
+SELL also meant something beyond the risk score: at the same score, stocks marked
+SELL did about 0.85% worse per 10 days.
 
-This is the primary signal to trust inside the app.
+**Stock page (1-day model, levels tuned per stock)**
 
-### Scanner Screen Call
+Following the levels beat simply holding, for the risk taken, on 37% of stocks in
+2018–2022 and 48% in 2023–2026, short of the half it needed. All stocks together
+earned less a year than holding (16.7% against 21.7%, then 15.9% against 16.9%)
+with smaller falls. The next day's return after a reading differed from the
+average by about 0.01%, far below costs. So the page reports the levels without
+calling them BUY or SELL.
 
-The Scanner tab is a fast watchlist ranking tool. It uses:
-
-- The pre-trained 10-day global model (a lightweight per-stock tree only when
-  no global model is available).
-- A relative shortlist (top 5% of the liquid universe by momentum); the `Screen` column
-  keeps the old absolute call at default thresholds for reference.
-- No per-stock threshold tuning.
-- A speed-first workflow designed to scan many symbols.
-
-Because of this, a stock can appear as `BUY` in the Scanner but show `SELL` in
-the full analysis header. That is expected behavior, not a bug.
-
-When they disagree:
-
-```text
-Use the full Signal for the selected stock.
-Use the Scanner only to find names worth opening.
-```
-
-The app also displays a warning when the selected stock's Scanner call disagrees
-with the full analysis signal.
+Limits: only companies listed today are tested, which flatters every result. The
+screener's BUY stocks did beat the average in the calls actually published from
+July to December 2026, but over that short a span it proves little against nearly
+nine years that say otherwise.
 
 ---
 
@@ -367,8 +357,8 @@ The app does not blindly use 50% as the trading cutoff.
 
 Instead, it tunes two thresholds on the validation slice:
 
-- Entry threshold: above this probability, signal `BUY`.
-- Exit threshold: below this probability, signal `SELL`.
+- Entry threshold: above this probability, the backtest rule buys.
+- Exit threshold: below this probability, the backtest rule sells.
 
 The objective is after-cost Sharpe ratio, simulated with next-open fills,
 NSE costs, liquidity-based slippage and circuit locks.
@@ -710,7 +700,7 @@ the default list for that session (scanner still respects the 80-name cap).
 - Daily single-stock direction is difficult to predict. Accuracy near 50% can
   be normal in honest out-of-sample testing.
 - The app is a decision-support tool, not an automated trading system.
-- Scanner calls are not full signals.
+- A SELL flag is a tendency across many stocks, not a forecast for one.
 - Execution is simulated from daily bars: spreads and impact are estimated from
   traded value, not observed order books, and circuit locks are inferred from
   single-price sessions. Costs assume a ₹1 lakh trade at a zero-brokerage

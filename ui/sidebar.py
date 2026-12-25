@@ -183,7 +183,7 @@ def render_sidebar():
         with st.expander("About", expanded=False):
             st.markdown(
                 "Regularized ensemble on price, momentum, volatility and volume. "
-                "Signals are stress-tested on held-out history with costs. "
+                "Models are stress-tested on held-out history with costs. "
                 "**Educational — not investment advice.**"
             )
 

@@ -61,7 +61,7 @@ if calibrate:
 
 page_hero(
     "Market workspace",
-    "Signals, risk, and validation for decision support — not automated trading.",
+    "Model readings, risk, and validation for decision support — not automated trading.",
     chips=chips,
 )
 

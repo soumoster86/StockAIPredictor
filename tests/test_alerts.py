@@ -61,7 +61,7 @@ def test_select_alert_candidates_empty_input():
 def test_format_message_contains_symbols():
     picks = select_alert_candidates(_scan_df(), min_buy_score=50, max_risk=10)
     msg = _format_message(picks, asof="2026-07-20")
-    assert "BUY screen" in msg
+    assert "shortlist picks" in msg
     assert "AAA.NS" in msg
     assert "not investment advice" in msg.lower() or "Screen only" in msg
 

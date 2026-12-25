@@ -51,7 +51,7 @@ def _sample_report():
 def test_build_report_dict_fields():
     r = _sample_report()
     assert r["symbol"] == "TEST.NS"
-    assert r["signal"] == "BUY"
+    assert r["signal"] == "Above entry level"
     assert r["probability_up"] == 0.72
     assert r["plan_entry"] == 1000.0
     assert "Educational" in r["disclaimer"]
@@ -64,7 +64,7 @@ def test_report_to_csv_bytes_utf8_and_fields():
     text = raw.decode("utf-8-sig")
     assert "field,value" in text
     assert "TEST.NS" in text
-    assert "BUY" in text
+    assert "Above entry level" in text
     assert "disclaimer" in text
 
 

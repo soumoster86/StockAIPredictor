@@ -149,8 +149,8 @@ table = "signal_journal"
 
 ### Optional: Alerts (Telegram / email)
 
-When the Screener has scored results, the app can notify you of new top BUY
-screens. De-dupes per rankings snapshot under `alerts/state.json` (local only;
+When the Screener has scored results, the app can notify you of new shortlist
+picks. De-dupes per rankings snapshot under `alerts/state.json` (local only;
 not committed).
 
 1. Create a Telegram bot via [@BotFather](https://t.me/BotFather), get the token,
@@ -183,7 +183,7 @@ telegram_chat_id = "987654321"
 
 ### One-click PDF / CSV report
 
-On **Prediction**, download a CSV or PDF pack (signal, risk, plan, metrics) for
+On **Prediction**, download a CSV or PDF pack (model reading, risk, plan, metrics) for
 the selected stock. PDF needs `reportlab` (already in `requirements.txt`).
 
 - **Resource limits (~1 GB)**: avoid opening many stocks × model types in

@@ -11,6 +11,7 @@ from execution import (
     TIGHT_BAND,
     cost_profile_for,
     price_band_hint,
+    signal_label,
     traded_value,
 )
 from journal import (
@@ -28,6 +29,7 @@ from model import (
     SCREEN_REVIEW_DAYS,
     SCREEN_TOP_PCT,
     backtest,
+    clean_screen,
     explain_prediction,
     global_model_available,
     plan_backtest,
@@ -35,7 +37,6 @@ from model import (
     random_signal_benchmark,
     rank_buy_candidates,
     ranking_column,
-    rating_from_prob,
 )
 from rankings_log import (
     fetch_recent_rankings_logs,
@@ -158,13 +159,12 @@ def render_prediction_tab(ctx):
     scaler = ctx["scaler"]
     metrics = ctx["metrics"]
     confidence = ctx["confidence"]
-    signal = ctx["signal"]
     risk = ctx["risk"]
     model_type = ctx["model_type"]
     symbol = ctx["symbol"]
     use_global = ctx["use_global"]
 
-    section_header("1-day conviction")
+    section_header("1-day model")
     g_col, r_col = st.columns([2, 1], gap="medium")
 
     with g_col:
@@ -187,12 +187,6 @@ def render_prediction_tab(ctx):
                 'bar': {'color': ACCENT, 'thickness': 0.22},
                 'bgcolor': "rgba(255,255,255,0.03)",
                 'borderwidth': 0,
-                'steps': [
-                    {'range': [0, 45], 'color': "rgba(240,113,120,0.22)"},
-                    {'range': [45, 65], 'color': "rgba(230,180,80,0.18)"},
-                    {'range': [65, 80], 'color': "rgba(54,179,126,0.18)"},
-                    {'range': [80, 100], 'color': "rgba(54,179,126,0.32)"},
-                ],
                 'threshold': {
                     'line': {'color': "#e8ecf1", 'width': 2},
                     'thickness': 0.75,
@@ -204,21 +198,8 @@ def render_prediction_tab(ctx):
             height=280, margin=dict(l=24, r=24, t=48, b=12),
         ))
         st.plotly_chart(gauge, use_container_width=True)
-        st.caption(
-            "Bands · Sell <45% · Neutral 45–65% · Buy 65–80% · Strong Buy >80%"
-        )
 
     with r_col:
-        rating = rating_from_prob(confidence)
-        rating_icon = {
-            "Strong Buy": "●●", "Buy": "●", "Neutral": "○", "Sell": "▼",
-        }[rating]
-        st.metric(
-            "Probability band", f"{rating_icon}  {rating}",
-            help=HELP["rating"],
-        )
-        st.caption("Fixed bands · signal uses tuned thresholds")
-
         risk_icon = {"Low": "●", "Medium": "●", "High": "●"}[risk['level']]
         st.metric(
             "Risk score",
@@ -245,7 +226,6 @@ def render_prediction_tab(ctx):
                     "Probability Up", format="percent", min_value=0, max_value=1,
                     help=HELP["prob_up"],
                 ),
-                "Rating": st.column_config.TextColumn("Rating", help=HELP["rating"]),
                 "Test Accuracy": st.column_config.NumberColumn(
                     "Test Accuracy", format="percent", help=HELP["horizon_accuracy"]),
                 "Baseline": st.column_config.NumberColumn(
@@ -259,14 +239,14 @@ def render_prediction_tab(ctx):
         )
 
     st.divider()
-    section_header(f"Why {signal}?")
+    section_header("What moves the probability")
     _, contribs = explain_prediction(predictor, scaler, data)
     pos = [c for c in contribs if c['contribution'] > 0.005][:4]
     neg = [c for c in contribs if c['contribution'] < -0.005][:4]
 
     e_col1, e_col2 = st.columns(2, gap="medium")
     with e_col1:
-        st.markdown("**Pushing BUY**")
+        st.markdown("**Raising it**")
         if pos:
             for c in pos:
                 st.success(
@@ -276,7 +256,7 @@ def render_prediction_tab(ctx):
         else:
             st.caption("Nothing significant")
     with e_col2:
-        st.markdown("**Pushing SELL**")
+        st.markdown("**Lowering it**")
         if neg:
             for c in neg:
                 st.error(
@@ -387,7 +367,7 @@ def render_prediction_tab(ctx):
 
 
 def _render_alerts_panel(scan_df, asof=None):
-    """Telegram / email alerts for top BUY screens (secrets-driven)."""
+    """Telegram / email alerts for top shortlist picks (secrets-driven)."""
     section_header("Alerts")
     status = alerts_status()
     cfg = get_alerts_config()
@@ -444,7 +424,7 @@ def _render_alerts_panel(scan_df, asof=None):
             disabled=send_disabled,
             help=HELP.get(
                 "alerts",
-                "Notify Telegram/email when top BUY screens clear your filters.",
+                "Notify Telegram/email when new shortlist picks clear your filters.",
             ),
             key="alerts_send_btn",
         ):
@@ -557,7 +537,7 @@ def _render_sticky_filters(display_name: str, ranked_on: str, *, key_prefix: str
         top_pct = None
         min_prob = r1c1.slider(
             "Min probability", 0.40, 0.80, 0.55, 0.01,
-            help="Only BUY screens at or above this model probability.",
+            help="Only stocks at or above this model probability.",
             key=f"{key_prefix}_min_prob",
         )
     max_risk = r1c2.slider(
@@ -677,11 +657,12 @@ def _render_buy_pick_card(rank, row, key_prefix, on_jump):
             risk_s=risk_s,
             rr_s=rr_s,
             sector=sector_s,
+            sell=row.get("Screen") == "SELL",
         ),
         unsafe_allow_html=True,
     )
     st.button(
-        f"Open full Signal · {sym}",
+        f"Open analysis · {sym}",
         key=f"{key_prefix}_{rank}_{sym}",
         use_container_width=True,
         type="secondary",
@@ -692,10 +673,9 @@ def _render_buy_pick_card(rank, row, key_prefix, on_jump):
 
 def _scanner_summary_metrics(scan_df, prog):
     """Compact KPI strip for scored results."""
-    n_buy = int((scan_df["Screen"] == "BUY").sum()) if "Screen" in scan_df else 0
     n_sell = int((scan_df["Screen"] == "SELL").sum()) if "Screen" in scan_df else 0
 
-    sc1, sc2, sc3, sc4, sc5 = st.columns(5)
+    sc1, sc2, sc3, sc4 = st.columns(4)
     # Always show dynamic Source (Nightly / Manual load / Live scan / …)
     sc1.metric(
         "Source",
@@ -712,13 +692,11 @@ def _scanner_summary_metrics(scan_df, prog):
         sc2.metric("Scored", f"{len(scan_df):,}")
     if prog.get("source") == "live":
         sc3.metric("Scored", f"{len(scan_df):,}")
-        sc4.metric("BUY", f"{n_buy:,}", help="Screen calls = BUY")
-        sc5.metric("SELL", f"{n_sell:,}", help="Screen calls = SELL")
+        sc4.metric("SELL flags", f"{n_sell:,}", help=HELP["screen_flag"])
     else:
-        sc3.metric("BUY", f"{n_buy:,}", help="Screen calls = BUY")
-        sc4.metric("SELL", f"{n_sell:,}", help="Screen calls = SELL")
+        sc3.metric("SELL flags", f"{n_sell:,}", help=HELP["screen_flag"])
         liquid = pd.to_numeric(scan_df.get("Traded Value", pd.Series(dtype=float)), errors="coerce")
-        sc5.metric("Liquid", f"{int((liquid >= 1).sum()):,}",
+        sc4.metric("Liquid", f"{int((liquid >= 1).sum()):,}",
                    help="Stocks trading at least ₹1 crore a day.")
 
 
@@ -737,7 +715,7 @@ def _scanner_status_line(prog, scan_df):
             bits.append(f"workflow **{prog['workflow']}**")
         elif prog.get("runner"):
             bits.append(f"runner **{prog['runner']}**")
-        bits.append("screen only, not the full Signal")
+        bits.append("screen only, not advice")
         st.caption(" · ".join(bits))
         if prog.get("run_url"):
             st.caption(f"CI run: {prog['run_url']}")
@@ -775,7 +753,7 @@ def _render_scanner_data_source(stocks, prog, pre, scan_failures):
     section_header("Data source")
     st.caption(
         "Load offline rankings for instant results, or walk the list live in batches. "
-        "Screen only — open a stock for the full Signal."
+        "Screen only, not advice."
     )
 
     # ---- Offline ----
@@ -936,12 +914,12 @@ def _render_scanner_data_source(stocks, prog, pre, scan_failures):
     )
 
 
-def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
+def _render_scanner_top_picks(scan_df, symbol, display_name):
     """Section: sticky filters + pick cards (primary user focus)."""
     section_header("Top picks")
     st.caption(
-        "Best long **screen** candidates. Each card is a **Screen** call — "
-        "open full analysis for the real Signal. Educational only."
+        "Stocks that rank highest on the screen. Research leads, not buy calls. "
+        "Educational only."
     )
     record = get_track_record()
     if record:
@@ -965,16 +943,9 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
         scan_df, filters["only_sector"], filters["my_sector"],
     )
 
-    current_screen = (
-        pool[pool["Symbol"] == symbol] if "Symbol" in pool.columns else pool.iloc[0:0]
-    )
-    if not current_screen.empty:
-        screen_call = current_screen.iloc[0]["Screen"]
-        if screen_call != signal:
-            st.warning(
-                f"Screen shows **{screen_call}** for `{symbol}`, full Signal is "
-                f"**{signal}** — prefer the full Signal for the selected stock."
-            )
+    current = pool[pool["Symbol"] == symbol] if "Symbol" in pool.columns else pool.iloc[0:0]
+    if not current.empty and current.iloc[0].get("Screen") == "SELL":
+        st.warning(f"The selected stock, `{symbol}`, has a **SELL flag**.", help=HELP["screen_flag"])
 
     picks = rank_buy_candidates(
         pool,
@@ -1024,8 +995,7 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
         )
         st.caption(
             f"**{len(picks)}** candidate(s) · sorted by {order_note}{sector_note} · "
-            f"review about every {SCREEN_REVIEW_DAYS} trading days · "
-            "each card: **Screen ≠ full Signal**",
+            f"review about every {SCREEN_REVIEW_DAYS} trading days",
             help=HELP["review_cadence"],
         )
 
@@ -1103,7 +1073,9 @@ def _render_scanner_top_picks(scan_df, symbol, signal, display_name):
             | **Reward : risk** | ~12% | ATR/structure trade plan with better R:R |
             | **Near support** | ~6% | Price sitting closer to a recent swing floor |
 
-            **Screen ≠ full Signal** — open the stock for tuned thresholds.
+            The **Screen** column shows **SELL** or nothing. In tests from 2018 to 2026,
+            stocks with a 10-day chance under 45% went on to trail the average actively
+            traded stock. A higher chance did not earn a buy call.
             Sector tags are name heuristics for filtering, not official industries.
             """
         )
@@ -1128,14 +1100,14 @@ def _render_scanner_full_table(scan_df, prog, display_name):
 
     show_mode = st.radio(
         "Show",
-        ["All", "BUY only", "SELL only"],
+        ["All", "Without SELL flags", "SELL flags only"],
         horizontal=True,
         key="scr_table_filter",
     )
     view_df = pool
-    if show_mode == "BUY only" and "Screen" in view_df.columns:
-        view_df = view_df[view_df["Screen"] == "BUY"]
-    elif show_mode == "SELL only" and "Screen" in view_df.columns:
+    if show_mode == "Without SELL flags" and "Screen" in view_df.columns:
+        view_df = view_df[view_df["Screen"] != "SELL"]
+    elif show_mode == "SELL flags only" and "Screen" in view_df.columns:
         view_df = view_df[view_df["Screen"] == "SELL"]
 
     view_df = _sort_scan_df(view_df, filters["sort_by"], filters["sort_asc"])
@@ -1146,7 +1118,7 @@ def _render_scanner_full_table(scan_df, prog, display_name):
         display_cols = [
             c for c in [
                 "Symbol", "Name", "Sector", "Momentum", "Buy Score", "Screen", "Probability Up",
-                "Rating", "Risk", "Reward Risk", "To Support", "To Resistance",
+                "Risk", "Reward Risk", "To Support", "To Resistance",
                 "Traded Value", "Price Band", "Test Acc", "Baseline", "Day", "Price",
                 "Model",
             ] if c in view_df.columns
@@ -1169,7 +1141,7 @@ def _render_scanner_full_table(scan_df, prog, display_name):
                 "Probability Up": st.column_config.ProgressColumn(
                     format="percent", min_value=0, max_value=1, help=HELP["prob_up"],
                 ),
-                "Screen": st.column_config.TextColumn("Screen", help=HELP["scanner"]),
+                "Screen": st.column_config.TextColumn("Screen", help=HELP["screen_flag"]),
                 "Test Acc": st.column_config.NumberColumn(format="percent"),
                 "Baseline": st.column_config.NumberColumn(format="percent"),
                 "Risk": st.column_config.NumberColumn("Risk /10", format="%.1f"),
@@ -1198,7 +1170,7 @@ def _render_scanner_full_table(scan_df, prog, display_name):
     with dl1:
         st.caption(
             f"Source **{src}** · coverage **{prog['attempted']}/{prog['total']}** · "
-            "default thresholds · Screen ≠ full Signal"
+            "SELL flag: 10-day chance under 45%"
         )
     with dl2:
         export_df = enrich_with_sector(scan_df)
@@ -1216,14 +1188,13 @@ def render_scanner_tab(ctx):
     """Screener with segregated panels: Top picks | Full ranking | Data source | Alerts."""
     stocks = ctx["stocks"]
     symbol = ctx["symbol"]
-    signal = ctx["signal"]
     display_name = ctx.get("display_name") or symbol
 
     ensure_scan_session(stocks)
     maybe_autoseed_precomputed(stocks)
     prog = scan_progress(stocks)
     pre = precomputed_status(stocks)
-    scan_df = get_scan_results()
+    scan_df = clean_screen(get_scan_results())
     scan_failures = st.session_state.get("scan_failures") or []
     has_results = scan_df is not None and not scan_df.empty
 
@@ -1234,7 +1205,7 @@ def render_scanner_tab(ctx):
     )
     st.caption(
         f"**{prog['total']}** names · engine **{_engine}** · "
-        "screen ≠ full Signal · educational only"
+        "educational only"
     )
 
     # ---- Sub-navigation (one focus at a time) ----
@@ -1288,7 +1259,7 @@ def render_scanner_tab(ctx):
         return
 
     if panel == "Top picks":
-        _render_scanner_top_picks(scan_df, symbol, signal, display_name)
+        _render_scanner_top_picks(scan_df, symbol, display_name)
     elif panel == "Full ranking":
         _render_scanner_full_table(scan_df, prog, display_name)
     elif panel == "Alerts":
@@ -1337,11 +1308,10 @@ def render_plan_tab(ctx):
 
     st.divider()
     section_header("Trade plan · long at last close")
-    if signal != "BUY":
-        st.info(
-            f"Current signal is **{signal}**, not BUY — plan is reference only "
-            "(existing holds / discretionary adds)."
-        )
+    st.info(
+        "These are price levels for planning, not a call to buy. The model is "
+        f"**{signal_label(signal).lower()}** for this stock."
+    )
 
     t1, t2, t3, t4 = st.columns(4)
     t1.metric("Entry", f"{currency}{plan['entry']:,.2f}", help=HELP["entry"])
@@ -1687,6 +1657,10 @@ def render_backtest_tab(ctx):
         f"liquidity-based slippage on a ₹{DEFAULT_NOTIONAL:,.0f} trade. Total costs "
         f"paid: {stats['total_costs'] * 100:.2f}% of capital.{blocked}",
         help=HELP["execution"],
+    )
+    st.caption(
+        "One stock's result can be luck. Across about 1,200 liquid stocks (2023 to 2026), "
+        "following these levels beat holding, for the risk taken, on fewer than half."
     )
 
     section_header("Equity curve")
@@ -2127,7 +2101,7 @@ def render_journal_tab(ctx):
     section_header("Forward-test journal")
     st.markdown(
         "Backtests look **backward**; this journal looks **forward**. Log today's "
-        "signal and score it later against real prices."
+        "model reading and trade plan, and score it later against real prices."
     )
 
     if backend["persistent"]:
@@ -2145,14 +2119,14 @@ def render_journal_tab(ctx):
 
     today = data.index[-1].strftime("%Y-%m-%d")
     if st.button(
-        f"Log today's {signal} signal for {symbol}", type="primary",
+        f"Log today's reading for {symbol} ({signal_label(signal).lower()})", type="primary",
         help=HELP["journal"],
     ):
         record = {
             "signal_date": today, "symbol": symbol, "name": display_name,
             "model_type": model_type, "signal": signal,
             "probability": round(confidence, 4),
-            "rating": rating_from_prob(confidence),
+            "rating": "",
             "entry": round(plan['entry'], 2), "stop": round(plan['stop'], 2),
             "target": round(plan['target'], 2),
             "reward_risk": round(plan['reward_risk'], 2),
@@ -2165,9 +2139,9 @@ def render_journal_tab(ctx):
             st.error(f"Could not write journal: {e}")
             ok = None
         if ok is True:
-            st.toast(f"Logged {signal} for {symbol}", icon="📝")
+            st.toast(f"Logged {symbol}", icon="📝")
             st.success(
-                f"Logged: {signal} {symbol} @ {currency}{plan['entry']:,.2f} "
+                f"Logged: {symbol}, {signal_label(signal).lower()}, @ {currency}{plan['entry']:,.2f} "
                 f"(stop {currency}{plan['stop']:,.2f} / "
                 f"target {currency}{plan['target']:,.2f})"
             )
@@ -2182,9 +2156,8 @@ def render_journal_tab(ctx):
 
     if jdf.empty:
         st.info(
-            "No signals logged yet. Log a few each day, come back in some weeks, "
-            "and the scorecard below will tell you whether the model's calls "
-            "actually worked."
+            "Nothing logged yet. Log a few each day, come back in some weeks, "
+            "and the scorecard below will show how the plans turned out."
         )
     else:
         with st.spinner("Scoring journal entries against price history..."):
@@ -2192,9 +2165,9 @@ def render_journal_tab(ctx):
 
         sc = scorecard(resolved)
         j1, j2, j3, j4, j5 = st.columns(5)
-        j1.metric("Signals Logged", sc['n_signals'])
+        j1.metric("Readings Logged", sc['n_signals'])
         no_fill = f", {sc['n_no_fill']} no fill" if sc['n_no_fill'] else ""
-        j2.metric("BUY Plans Resolved", f"{sc['n_resolved']} ({sc['n_open']} open{no_fill})")
+        j2.metric("Plans Resolved", f"{sc['n_resolved']} ({sc['n_open']} open{no_fill})")
         j3.metric(
             "Target-Hit Rate",
             f"{sc['target_rate'] * 100:.0f}%" if pd.notna(sc['target_rate']) else "—",
@@ -2203,7 +2176,7 @@ def render_journal_tab(ctx):
         j4.metric(
             "Win Rate",
             f"{sc['win_rate'] * 100:.0f}%" if pd.notna(sc['win_rate']) else "—",
-            help="Resolved BUY plans that ended with a positive return after costs.",
+            help="Resolved plans that ended with a positive return after costs.",
         )
         j5.metric(
             "Avg Net Return / Plan",
@@ -2215,14 +2188,14 @@ def render_journal_tab(ctx):
             "entry", "fill_price", "stop", "target", "exit_price", "status", "days",
             "outcome_return",
         ]].sort_values("signal_date", ascending=False)
+        show = show.assign(signal=show["signal"].map(signal_label))
         _journal_styled = style_map(show.style, color_status, ["status"])
-        _journal_styled = style_map(_journal_styled, color_signal, ["signal"])
         _journal_styled = style_map(_journal_styled, color_pos_neg, ["outcome_return"])
         st.dataframe(
             _journal_styled, use_container_width=True, hide_index=True,
             column_config={
                 "signal_date": "Date", "symbol": "Symbol", "model_type": "Model",
-                "signal": "Signal",
+                "signal": "Reading",
                 "probability": st.column_config.NumberColumn("Prob", format="percent"),
                 "entry": st.column_config.NumberColumn("Signal Close", format="%.2f"),
                 "fill_price": st.column_config.NumberColumn(
@@ -2242,14 +2215,14 @@ def render_journal_tab(ctx):
             else f"Local file `{jpath}` — download often on Cloud"
         )
         st.caption(
-            f"BUY plans fill at the next session's open and resolve when price reaches "
+            f"Plans logged above the entry level fill at the next session's open and resolve when price reaches "
             f"stop or target (a gap through a level exits at the open), or expire after "
             f"{MAX_HOLD_DAYS} trading days. Same-day double-touches score as STOP "
             f"(conservative). Returns are net of costs. {store_note}."
         )
 
         # ---- Remove logged signals ----
-        section_header("Remove logged signals")
+        section_header("Remove logged entries")
         st.caption(
             "Select one or more entries to permanently delete from your journal. "
             "This cannot be undone."
@@ -2277,7 +2250,7 @@ def render_journal_tab(ctx):
             options=labels,
             default=[],
             key="journal_delete_select",
-            help="Pick entries by date · symbol · signal · model.",
+            help="Pick entries by date · symbol · reading · model.",
         )
         d1, d2 = st.columns([1, 2])
         with d1:
